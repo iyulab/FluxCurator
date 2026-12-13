@@ -148,6 +148,7 @@ public sealed class PIIMasker : IPIIMasker
         AddBuiltInDetector(new PassportDetector());
         AddBuiltInDetector(new DriversLicenseDetector());
         AddBuiltInDetector(new UrlCredentialDetector());
+        AddBuiltInDetector(new CredentialDetector());
         AddBuiltInDetector(new HardwareAddressDetector());
 
         // Register national ID detectors based on language codes

@@ -6,6 +6,16 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ## [Unreleased]
 
+### Added
+- **Breaking (observed output under `PIIType.All` / `Strict`): secrets in log text are masked: `password=…`, `"api_key": "…"`, `PGPASSWORD=…`, connection-string `Password=…;`, `Authorization: Bearer …` / `X-Api-Key: …` headers and PEM private-key blocks.** A new `CredentialDetector` reports the value only, so the key stays readable (`password=[CREDENTIAL]`). The key has to name a credential (`password`, `pwd`, `secret`, `client_secret`, `api_key`, `access_key_id`, `secret_access_key`, `token`, `auth_token`, `private_key`, …); a bare `key=` and words without a following `=`/`:` (`token refresh`, `password policy`) are left alone, and a placeholder value (`***`, `[CREDENTIAL]`) is not re-masked. `Credential` is in `PIIType.All` (and `Strict`), not in the default `PIIType.Common`.
+- **Breaking (observed output under `PIIType.All` / `Strict`): a URL's userinfo secret is masked in two more forms: `scheme://:password@host` (no user name) and the user of an http(s) URL with no password (`https://token@host`, the form a git access token takes).** The host stays; the user name of another scheme (`ssh://git@host`) is not a secret and is left alone.
+
+### Changed
+- **Breaking: `PIIType.UrlCredential` is `PIIType.Credential`** (same flag value, same `[CREDENTIAL]` token): it now covers secrets anywhere in the text, not only inside a URL. Migration: replace `UrlCredential` with `Credential`.
+
+### Fixed
+- **Breaking (observed output): `https://token@host` is no longer masked as an e-mail address.** The address detector read `token@host` as a mailbox and erased the host (`https://[EMAIL]/org/repo`); the part of a URL authority before `@` is never an address. Under the default `PIIType.Common`, which does not include `Credential`, such a token is therefore no longer masked at all - it had been hidden only by the misclassification. Migration: a masker that must hide URL tokens includes `PIIType.Credential` in `TypesToMask` (`PIIType.All` and `Strict` do).
+
 ### Dependencies
 - Re-pinned third-party packages: `Microsoft.Extensions.AI.Abstractions` 11.0.0 -> 11.1.0, `Microsoft.Extensions.DependencyInjection.Abstractions` 11.0.0 -> 11.0.1.
 

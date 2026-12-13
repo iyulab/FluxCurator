@@ -52,10 +52,13 @@ public enum PIIType
     IPAddress = 1 << 6,
 
     /// <summary>
-    /// Secrets carried in a URL: the value of a credential-named parameter (<c>token</c>, <c>api_key</c>, <c>sig</c>, ...)
-    /// and the password of <c>scheme://user:password@host</c>. Only the secret is masked; the URL stays readable.
+    /// Secrets: the value after a credential-named key (<c>password=…</c>, <c>"api_key": "…"</c>, <c>PGPASSWORD=…</c>,
+    /// connection-string <c>Pwd=…;</c>), the credentials of an <c>Authorization</c> header, a PEM private-key block, the
+    /// value of a credential-named URL parameter (<c>token</c>, <c>api_key</c>, <c>sig</c>, ...) and the userinfo secret
+    /// of a URL (<c>scheme://user:password@host</c>, <c>scheme://:password@host</c>, <c>https://token@host</c>).
+    /// Only the secret is masked; the key, the URL and its host stay readable.
     /// </summary>
-    UrlCredential = 1 << 7,
+    Credential = 1 << 7,
 
     /// <summary>
     /// Person names.
@@ -113,7 +116,7 @@ public enum PIIType
     /// (see <c>PIIMasker.CoveredTypes</c> for what the masker can actually find).
     /// </summary>
     All = Email | Phone | CreditCard | BankAccount | Passport |
-          DriversLicense | IPAddress | UrlCredential | PersonName | Address |
+          DriversLicense | IPAddress | Credential | PersonName | Address |
           NationalId | TaxId | SocialSecurityNumber | HardwareAddress,
 
     /// <summary>

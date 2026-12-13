@@ -27,10 +27,12 @@ public sealed partial class EmailDetector : PIIDetectorBase
 
     private const string PatternText =
         @"(?<![\p{L}\p{M}\p{N}._%+-])" +
-        // Not the password@host of a URL's authority (scheme://user:password@host): that is a credential and a host,
-        // reported by the URL credential detector, not an address someone receives mail at.
-        @"(?<![A-Za-z][A-Za-z0-9+.\-]*://[^\s/?#@]*:)" +
-        @"[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}.-]+\." +
+        @"[\p{L}\p{M}\p{N}._%+-]+@" +
+        // Not the userinfo@host of a URL's authority (scheme://user:password@host, https://token@host): that is a
+        // credential or a user name and a host, not an address someone receives mail at. Checked only once an @ has
+        // matched, so a long run with no @ is still scanned in linear time.
+        @"(?<![A-Za-z][A-Za-z0-9+.\-]*://[^\s/?#@]*@)" +
+        @"[\p{L}\p{M}\p{N}.-]+\." +
         @"(?:[A-Za-z]{2,63}" + TokenEnd + @"|[\p{L}\p{M}-[A-Za-z]]{2,63})";
 
     [GeneratedRegex(PatternText, RegexOptions.IgnoreCase)]

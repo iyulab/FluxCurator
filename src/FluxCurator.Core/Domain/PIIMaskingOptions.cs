@@ -138,7 +138,7 @@ public sealed class PIIMaskingOptions
             PIIType.Passport => "[PASSPORT]",
             PIIType.DriversLicense => "[LICENSE]",
             PIIType.IPAddress => "[IP]",
-            PIIType.UrlCredential => "[CREDENTIAL]",
+            PIIType.Credential => "[CREDENTIAL]",
             PIIType.HardwareAddress => "[MAC]",
             PIIType.PersonName => "[NAME]",
             PIIType.Address => "[ADDRESS]",

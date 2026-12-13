@@ -51,7 +51,7 @@ public class DeclaredTypeDetectorTests
     {
         var result = AllTypes().Mask(line);
         Assert.DoesNotContain(result.Matches, m =>
-            m.Type is PIIType.BankAccount or PIIType.Passport or PIIType.UrlCredential or PIIType.HardwareAddress);
+            m.Type is PIIType.BankAccount or PIIType.Passport or PIIType.Credential or PIIType.HardwareAddress);
     }
 
     // A phone number after an account word is reported by both detectors over the same span; the more confident one
@@ -71,7 +71,7 @@ public class DeclaredTypeDetectorTests
         foreach (var type in new[]
                  {
                      PIIType.Email, PIIType.Phone, PIIType.CreditCard, PIIType.IPAddress, PIIType.NationalId,
-                     PIIType.BankAccount, PIIType.Passport, PIIType.DriversLicense, PIIType.UrlCredential, PIIType.HardwareAddress,
+                     PIIType.BankAccount, PIIType.Passport, PIIType.DriversLicense, PIIType.Credential, PIIType.HardwareAddress,
                  })
         {
             Assert.True(covered.HasFlag(type), $"{type} should be covered");
