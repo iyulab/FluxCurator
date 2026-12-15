@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.22.0] - 2026-12-15
 
 ### Added
 - **Breaking (observed output under `PIIType.All` / `Strict`): secrets in log text are masked: `password=…`, `"api_key": "…"`, `PGPASSWORD=…`, connection-string `Password=…;`, `Authorization: Bearer …` / `X-Api-Key: …` headers and PEM private-key blocks.** A new `CredentialDetector` reports the value only, so the key stays readable (`password=[CREDENTIAL]`). The key has to name a credential (`password`, `pwd`, `secret`, `client_secret`, `api_key`, `access_key_id`, `secret_access_key`, `token`, `auth_token`, `private_key`, …); a bare `key=` and words without a following `=`/`:` (`token refresh`, `password policy`) are left alone, and a placeholder value (`***`, `[CREDENTIAL]`) is not re-masked. `Credential` is in `PIIType.All` (and `Strict`), not in the default `PIIType.Common`.
