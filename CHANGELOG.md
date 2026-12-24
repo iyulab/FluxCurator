@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.24.0] - 2026-12-24
 
 ### Fixed
 - **Breaking (observed output): a value right after an escape sequence of a JSON string is masked.** In a log line serialized as JSON, `"one\n203.0.113.45"` kept the address, because the `n` of `\n` was read as part of the token; every detector was affected. It holds for `\n`, `\r`, `\t`, `\b`, `\f` and `\u003c`, and the escape itself stays, so the masked line is still JSON.
