@@ -322,17 +322,19 @@ add the identifiers a region's law singles out: for Korean (`ko`), `Passport` an
 | Type | Description | Validation |
 |------|-------------|------------|
 | `Email` | Email addresses, including non-ASCII local parts and domains (`홍길동@회사.kr`) | Local-part and TLD validation |
-| `Phone` | Korean mobile, landline (incl. `(02) 555-1234`) and service numbers; US `(234) 567-8900` / `234-567-8900`; `+` international | Prefix and length validation |
+| `Phone` | Korean mobile, landline (incl. `(02) 555-1234`), service (`1588-1234`) and non-geographic numbers (`070-1234-5678`, `080-123-4567`, `0505-123-4567`); US `(234) 567-8900` / `234-567-8900`; `+` international | Prefix and length validation |
 | `CreditCard` | Credit card numbers | Luhn algorithm |
 | `IPAddress` | IPv4 and IPv6 addresses | Format validation |
 | `BankAccount` | An IBAN; a 10-16 digit account number (plain or `110-234-567890`) after an account word (`account`, `acct`, `계좌`, `이체`, …) on the same line | IBAN mod-97; context word for domestic numbers |
 | `Passport` | `M12345678`, the Korean 2021 form `M123A4567`, or nine digits, after a passport word (`passport`, `여권`, `旅券`, …) | Context word |
 | `DriversLicense` | Korean driver's license: the written form `11-22-123456-78`, or its twelve digits after a license word (`운전면허`, `driver's license`, …) | Written form or context word |
+| `TaxId` | Korean business registration number: the written form `123-45-67891`, or its ten digits after a business-number word (`사업자`, `business registration`, `biz_no`, `brn`) on the same line | Check digit; written form or context word |
 | `Credential` | A secret, value only: after a credential-named key (`password=…`, `"api_key": "…"`, `PGPASSWORD=…`, `AWS_SECRET_ACCESS_KEY=…`, connection-string `Pwd=…;`), the credentials of an `Authorization` / `Proxy-Authorization` header, a PEM private-key block (whole), the value of `token`, `access_token`, `api_key`, `key`, `sig`, `password`, `secret`, `code`, … URL parameters, and a URL's userinfo secret (`user:password@`, `:password@`, and the user of `https://token@host`). The key and the host stay: `password=[CREDENTIAL]`, `Authorization: Bearer [CREDENTIAL]`, `…/users?token=[CREDENTIAL]&page=2` | Credential-named key, header or URL part; a bare `key=`/`pass=` is not a credential name, placeholders (`***`, `[CREDENTIAL]`) are not re-masked, code assignments (`ApiKey = apiKey`) are skipped. A PEM body has no marker of its own: mask a multi-line record in one call, not line by line |
 | `HardwareAddress` | MAC addresses `00:1A:2B:3C:4D:5E`, `00-1A-…`, `001a.2b3c.4d5e` | One separator throughout; all-zero and broadcast skipped |
 
-`PersonName`, `Address`, `TaxId` and `SocialSecurityNumber` are categories for detectors you
-register: **no built-in detector reports them** (US SSN, UK NINO and the other national numbers report `NationalId`).
+`PIIType.All` also names three categories **no built-in detector reports**, so selecting them masks nothing by itself:
+`PersonName`, `Address` and `SocialSecurityNumber` (US SSN, UK NINO and the other national numbers report `NationalId`).
+They are for detectors you register. `TaxId` covers Korea only.
 `PIIMasker.CoveredTypes` returns the types a masker can actually find with its options and registered detectors —
 assert on it when a masking policy requires a type.
 

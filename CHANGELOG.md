@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Added
+- **Breaking (observed output under `PIIType.All` / `Strict`): Korean business registration numbers are masked as `[TAX_ID]`.** A new `KoreaBusinessNumberDetector` reports `PIIType.TaxId` for `123-45-67891`, and for the same ten digits after a business-number word (`사업자`, `business registration`, `biz_no`, `brn`) on the same line; the check digit must match in both cases. To keep them, leave `TaxId` out of `TypesToMask`.
+
+### Fixed
+- **Breaking (observed output): Korean non-geographic phone numbers are masked as phone numbers**: `070-1234-5678`, `080-123-4567`, `0505-123-4567`, with or without separators. 080 numbers were found below the usual `MinConfidence`, 050x numbers were missed, and a bare 070 number was reported as a national ID.
+
 ## [0.22.0] - 2026-12-15
 
 ### Added

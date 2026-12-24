@@ -4,7 +4,7 @@ using global::FluxCurator.Core.Domain;
 using global::FluxCurator.Core.Infrastructure.PII;
 
 /// <summary>
-/// The account, passport, URL-credential and hardware-address types are found by built-in detectors, so a masker with
+/// The account, passport, tax-number, URL-credential and hardware-address types are found by built-in detectors, so a masker with
 /// <see cref="PIIType.All"/> leaves none of them in log text - while the shapes they share with ordinary log values
 /// (order numbers, timestamps, ports, hashes) stay untouched. <see cref="PIIMasker.CoveredTypes"/> says which categories
 /// the masker can actually find.
@@ -28,6 +28,17 @@ public class DeclaredTypeDetectorTests
     [InlineData("Settlement account 110-234-567890 transfer rejected", "Settlement account [ACCOUNT] transfer rejected")]
     [InlineData("입금 계좌: 1002345678901", "입금 계좌: [ACCOUNT]")]
     [InlineData("wire to DE89 3704 0044 0532 0130 00 failed", "wire to [ACCOUNT] failed")]
+    [InlineData("사업자등록번호 123-45-67891", "사업자등록번호 [TAX_ID]")]
+    [InlineData("사업자번호: 1234567891", "사업자번호: [TAX_ID]")]
+    [InlineData("business registration number 123-45-67891", "business registration number [TAX_ID]")]
+    [InlineData("{\"biz_no\":\"1234567891\"}", "{\"biz_no\":\"[TAX_ID]\"}")]
+    [InlineData("거래처 123-45-67891로 발행", "거래처 [TAX_ID]로 발행")]
+    [InlineData("연락처 070-4123-5678", "연락처 [PHONE]")]
+    [InlineData("call 07041235678 failed", "call [PHONE] failed")]
+    [InlineData("080-123-4567", "[PHONE]")]
+    [InlineData("수신거부 0801234567", "수신거부 [PHONE]")]
+    [InlineData("0505-123-4567", "[PHONE]")]
+    [InlineData("050412345678 안심번호", "[PHONE] 안심번호")]
     [InlineData("API call https://api.example.com/v1/users?token=abcd1234efgh returned 401",
         "API call https://api.example.com/v1/users?token=[CREDENTIAL] returned 401")]
     [InlineData("GET https://h.example/x?page=2&api_key=K9z.Q-1&sort=asc",
@@ -47,11 +58,16 @@ public class DeclaredTypeDetectorTests
     [InlineData("MAC 00:00:00:00:00:00 and ff:ff:ff:ff:ff:ff")]         // all-zero and broadcast
     [InlineData("see https://example.com/docs?page=2&sort=asc")]        // URL without a credential parameter
     [InlineData("fe80::1a2b:3c4d:5e6f:7a8b on link")]                    // an IPv6 address is not a MAC
+    [InlineData("사업자등록번호 123-45-67890")]                         // check digit fails
+    [InlineData("order 1234567891 shipped")]                             // check digit holds, no business word
+    [InlineData("사업자 주문 1234567890 접수")]                           // business word, check digit fails
+    [InlineData("isbn 978-89-12345-67-1")]                               // part of a longer hyphenated number
+    [InlineData("created 1728299999 build 000-00-00000")]                // epoch seconds, all zeros
     public void Mask_LeavesOrdinaryLogValuesAlone(string line)
     {
         var result = AllTypes().Mask(line);
         Assert.DoesNotContain(result.Matches, m =>
-            m.Type is PIIType.BankAccount or PIIType.Passport or PIIType.Credential or PIIType.HardwareAddress);
+            m.Type is PIIType.TaxId or PIIType.Phone or PIIType.BankAccount or PIIType.Passport or PIIType.Credential or PIIType.HardwareAddress);
     }
 
     // A phone number after an account word is reported by both detectors over the same span; the more confident one
@@ -72,6 +88,7 @@ public class DeclaredTypeDetectorTests
                  {
                      PIIType.Email, PIIType.Phone, PIIType.CreditCard, PIIType.IPAddress, PIIType.NationalId,
                      PIIType.BankAccount, PIIType.Passport, PIIType.DriversLicense, PIIType.Credential, PIIType.HardwareAddress,
+                     PIIType.TaxId,
                  })
         {
             Assert.True(covered.HasFlag(type), $"{type} should be covered");
@@ -79,6 +96,7 @@ public class DeclaredTypeDetectorTests
 
         Assert.False(covered.HasFlag(PIIType.PersonName));
         Assert.False(covered.HasFlag(PIIType.Address));
+        Assert.False(covered.HasFlag(PIIType.SocialSecurityNumber));
     }
 
     [Fact]

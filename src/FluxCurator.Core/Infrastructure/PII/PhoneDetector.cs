@@ -26,10 +26,13 @@ public sealed partial class PhoneDetector : PIIDetectorBase
             @"\(0[2-6][1-5]?\)\s?\d{3,4}[-.\s]?\d{4}|" +
             // Korean landline: 02-1234-5678, 031-123-4567
             @"0[2-6][1-5]?[-.\s]?\d{3,4}[-.\s]?\d{4}|" +
-            // Korean toll-free/special: 1588-1234, 1544-1234, 080-123-4567. The four-digit service numbers
+            // Korean service numbers: 1588-1234, 1544-1234. The four-digit service numbers
             // need a separator: a bare 15xxxxxx / 16xxxxxx / 18xxxxxx is far more often an amount or a size.
             @"1(?:5[0-9]{2}|6[0-9]{2}|8[0-9]{2})[-.\s]\d{4}|" +
-            @"080[-.\s]?\d{3,4}[-.\s]?\d{4}|" +
+            // Korean numbers without an area: 070-1234-5678 (internet telephony), 080-123-4567 (toll-free),
+            // 0505-123-4567 (personal and virtual numbers)
+            @"070[-.\s]?\d{4}[-.\s]?\d{4}|" +
+            @"(?:080|050\d)[-.\s]?\d{3,4}[-.\s]?\d{4}|" +
             // International format with country code: +82-10-1234-5678, +1-234-567-8900
             @"\+\d{1,3}[-.\s]?\d{1,4}[-.\s]?\d{1,4}[-.\s]?\d{1,4}(?:[-.\s]?\d{1,4})?|" +
             // US format: (123) 456-7890, 123-456-7890. Separators are required: a bare run of ten
@@ -68,6 +71,13 @@ public sealed partial class PhoneDetector : PIIDetectorBase
             return true;
         }
 
+        // Korean numbers without an area (070, 080, 050x)
+        if (IsKoreanNonGeographic(normalized))
+        {
+            confidence = 0.95f;
+            return true;
+        }
+
         // Korean landline validation
         if (IsKoreanLandline(normalized))
         {
@@ -75,7 +85,7 @@ public sealed partial class PhoneDetector : PIIDetectorBase
             return true;
         }
 
-        // Korean special numbers (toll-free, etc.)
+        // Korean service numbers (1588-1234)
         if (IsKoreanSpecial(normalized))
         {
             confidence = 0.9f;
@@ -151,22 +161,21 @@ public sealed partial class PhoneDetector : PIIDetectorBase
     }
 
     /// <summary>
-    /// Checks if the number is a Korean special number.
+    /// Checks if the number is a Korean number that belongs to no area: 070 (internet telephony), 080 (toll-free) or
+    /// 050x (personal and virtual numbers).
     /// </summary>
-    private static bool IsKoreanSpecial(string normalized)
-    {
-        // Toll-free and special service numbers
-        if (normalized.Length == 8 || normalized.Length == 12)
-        {
-            if (normalized.StartsWith("15", StringComparison.Ordinal) || normalized.StartsWith("16", StringComparison.Ordinal) ||
-                normalized.StartsWith("18", StringComparison.Ordinal) || normalized.StartsWith("080", StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
+    private static bool IsKoreanNonGeographic(string normalized) =>
+        (normalized.StartsWith("070", StringComparison.Ordinal) && normalized.Length == 11)
+        || (normalized.StartsWith("080", StringComparison.Ordinal) && normalized.Length is 10 or 11)
+        || (normalized.StartsWith("050", StringComparison.Ordinal) && normalized.Length is 11 or 12);
 
-        return false;
-    }
+    /// <summary>
+    /// Checks if the number is a Korean four-digit-prefix service number (15xx, 16xx, 18xx).
+    /// </summary>
+    private static bool IsKoreanSpecial(string normalized) =>
+        normalized.Length == 8
+        && (normalized.StartsWith("15", StringComparison.Ordinal) || normalized.StartsWith("16", StringComparison.Ordinal)
+            || normalized.StartsWith("18", StringComparison.Ordinal));
 
     /// <summary>
     /// Checks if the number matches US format.

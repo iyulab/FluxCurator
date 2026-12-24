@@ -87,7 +87,7 @@ public enum PIIType
     /// Tax identification number (language-specific).
     /// Examples: TIN (US), Steuer-ID (DE), BRN (KR), etc.
     /// </summary>
-    /// <remarks>No built-in detector reports this type: it is a category for a detector you register with <c>PIIMasker.RegisterDetector</c>. <c>PIIMasker.CoveredTypes</c> says which types the masker can actually find.</remarks>
+    /// <remarks>The built-in detector finds the Korean business registration number (<c>123-45-67891</c>). For the tax numbers of other countries register a detector with <c>PIIMasker.RegisterDetector</c>.</remarks>
     TaxId = 1 << 11,
 
     /// <summary>

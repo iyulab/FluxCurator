@@ -147,6 +147,7 @@ public sealed class PIIMasker : IPIIMasker
         AddBuiltInDetector(new BankAccountDetector());
         AddBuiltInDetector(new PassportDetector());
         AddBuiltInDetector(new DriversLicenseDetector());
+        AddBuiltInDetector(new KoreaBusinessNumberDetector());
         AddBuiltInDetector(new UrlCredentialDetector());
         AddBuiltInDetector(new CredentialDetector());
         AddBuiltInDetector(new HardwareAddressDetector());
