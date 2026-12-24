@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Fixed
+- **Breaking (observed output): a text the strategy returned as one chunk is split when it is larger than `MaxChunkSize`.** Balancing ran only on two or more chunks, so a list or a log without sentence ends came back whole, however long. `EnableChunkBalancing = false` keeps the strategy's own chunks.
+- **Breaking (observed output): an oversized chunk without sentence ends is split between lines, or between words, not inside a word.** A surrogate pair is never cut.
+
 ## [0.24.0] - 2026-12-24
 
 ### Fixed

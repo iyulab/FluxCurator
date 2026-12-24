@@ -408,6 +408,61 @@ public class ChunkBalancerTests
 
     #endregion
 
+    #region Text without sentence ends
+
+    [Theory]
+    [InlineData(ChunkingStrategy.Sentence)]
+    [InlineData(ChunkingStrategy.Paragraph)]
+    [InlineData(ChunkingStrategy.Hierarchical)]
+    public async Task ChunkAsync_OneOversizedChunk_IsSplitBetweenLines(ChunkingStrategy strategy)
+    {
+        // A list of entries, none ending like a sentence: the strategy finds nothing to cut at and returns one chunk
+        var lines = Enumerable.Range(1, 400).Select(i => $"entry {i} ; painted panel for the north chapel , {1900 + (i % 90)}").ToArray();
+        var text = string.Join('\n', lines);
+        var curator = new Curator().WithChunkingOptions(opt =>
+        {
+            opt.Strategy = strategy;
+            opt.TargetChunkSize = 128;
+            opt.MinChunkSize = 32;
+            opt.MaxChunkSize = 256;
+            opt.OverlapSize = 0;
+        });
+
+        var chunks = await curator.ChunkAsync(text, TestContext.Current.CancellationToken);
+
+        Assert.True(chunks.Count > 10, $"{chunks.Count} chunks");
+        Assert.All(chunks, c => Assert.True(c.Metadata.EstimatedTokenCount <= 256, $"{c.Metadata.EstimatedTokenCount} tokens"));
+        Assert.Equal(lines, chunks.SelectMany(c => c.Content.Split('\n', StringSplitOptions.RemoveEmptyEntries)).Select(l => l.TrimEnd('\r')));
+    }
+
+    [Fact]
+    public async Task BalanceAsync_OneLongLineWithoutSentenceEnds_IsSplitBetweenWords()
+    {
+        var words = Enumerable.Range(1, 2000).Select(i => $"word{i}").ToArray();
+        var text = string.Join(' ', words);
+        var options = new ChunkOptions { TargetChunkSize = 100, MinChunkSize = 10, MaxChunkSize = 200 };
+
+        var chunks = await _balancer.BalanceAsync([CreateChunk(text, 0, 1, estimatedTokens: 4000)], options, TestContext.Current.CancellationToken);
+
+        Assert.True(chunks.Count > 10);
+        Assert.Equal(words, chunks.SelectMany(c => c.Content.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+    }
+
+    [Fact]
+    public async Task BalanceAsync_OneUnbrokenRun_KeepsSurrogatePairsTogether()
+    {
+        var text = "a" + string.Concat(Enumerable.Repeat("\U0001F600", 3000));
+        var options = new ChunkOptions { TargetChunkSize = 100, MinChunkSize = 10, MaxChunkSize = 200 };
+
+        var chunks = await _balancer.BalanceAsync([CreateChunk(text, 0, 1, estimatedTokens: 3000)], options, TestContext.Current.CancellationToken);
+
+        Assert.True(chunks.Count > 1);
+        Assert.All(chunks, c => Assert.False(char.IsLowSurrogate(c.Content[0]) || char.IsHighSurrogate(c.Content[^1])));
+        Assert.Equal(text, string.Concat(chunks.Select(c => c.Content)));
+    }
+
+    #endregion
+
     #region Helper Methods
 
     private static DocumentChunk CreateChunk(string content, int index, int totalChunks, int estimatedTokens)

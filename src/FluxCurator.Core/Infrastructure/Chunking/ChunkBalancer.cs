@@ -383,21 +383,13 @@ public sealed class ChunkBalancer : IChunkBalancer
         {
             int endPos = Math.Min(startPos + targetChars, content.Length);
 
-            // Try to find a sentence boundary near the target
-            if (endPos < content.Length && options.PreserveSentences)
+            // Near the target: the end of a sentence, else the end of a line, else the end of a word
+            if (endPos < content.Length)
             {
                 var searchStart = Math.Max(startPos, endPos - targetChars / 4);
                 var searchEnd = Math.Min(content.Length, endPos + targetChars / 4);
-                var searchRange = content[searchStart..searchEnd];
-
-                var boundaries = profile.FindSentenceBoundaries(searchRange);
-                if (boundaries.Count > 0)
-                {
-                    // Find the boundary closest to our target
-                    var targetOffset = endPos - searchStart;
-                    var bestBoundary = boundaries.MinBy(b => Math.Abs(b - targetOffset));
-                    endPos = searchStart + bestBoundary;
-                }
+                endPos = searchStart + FindCut(
+                    content[searchStart..searchEnd], endPos - searchStart, options, profile);
             }
 
             // Ensure we make progress
@@ -415,6 +407,40 @@ public sealed class ChunkBalancer : IChunkBalancer
         }
 
         return result;
+    }
+
+    private static int FindCut(string range, int target, ChunkOptions options, ILanguageProfile profile)
+    {
+        if (options.PreserveSentences)
+        {
+            // The end of the range is the end of what was looked at, not of a sentence
+            var sentences = profile.FindSentenceBoundaries(range).Where(b => b > 0 && b < range.Length).ToList();
+            if (sentences.Count > 0)
+                return sentences.MinBy(b => Math.Abs(b - target));
+        }
+
+        var line = Nearest(static c => c == '\n');
+        if (line > 0)
+            return line;
+
+        var word = Nearest(char.IsWhiteSpace);
+        if (word > 0)
+            return word;
+
+        // One unbroken run of characters: only a surrogate pair must stay together
+        return target > 0 && target < range.Length && char.IsLowSurrogate(range[target]) ? target - 1 : target;
+
+        int Nearest(Func<char, bool> isBreak)
+        {
+            var best = -1;
+            for (var i = 0; i < range.Length - 1; i++)
+            {
+                if (isBreak(range[i]) && (best < 0 || Math.Abs(i + 1 - target) < Math.Abs(best - target)))
+                    best = i + 1;
+            }
+
+            return best;
+        }
     }
 
     private static DocumentChunk CreateMergedChunk(
