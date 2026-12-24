@@ -20,7 +20,7 @@ public sealed partial class HardwareAddressDetector : PIIDetectorBase
     protected override string Pattern => PatternText;
 
     private const string PatternText =
-        @"(?<![0-9A-Fa-f]|[0-9A-Fa-f][:.\-])(?:" +
+        @"(?:(?<![0-9A-Fa-f]|[0-9A-Fa-f][:.\-])" + NotInsideJsonEscape + "|" + AfterJsonEscape + ")(?:" +
             @"[0-9A-Fa-f]{2}(?<sep>[:\-])(?:[0-9A-Fa-f]{2}\k<sep>){4}[0-9A-Fa-f]{2}" +
             @"|[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}" +
         @")(?![0-9A-Fa-f]|[:.\-][0-9A-Fa-f])";

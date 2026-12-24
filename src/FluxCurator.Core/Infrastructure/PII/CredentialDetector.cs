@@ -53,11 +53,18 @@ public sealed partial class CredentialDetector : PIIDetectorBase
         @"pass(?:word|wd)|pwd|secret|client[_-]?secret|api[_-]?key|apikey|access[_-]?key(?:[_-]?id)?|" +
         @"secret[_-]?access[_-]?key|secret[_-]?key|private[_-]?key|(?:access|refresh|auth|id)[_-]?token|token";
 
+    // A quote inside a JSON string: \" or \u0022, with more backslashes when the JSON is nested deeper.
+    private const string EscapedQuote = @"\\{1,8}(?:""|u0022)";
+    private const string Quote = @"(?:" + EscapedQuote + @"|[""'])";
+
     private const string KeyValueText =
-        @"(?<![A-Za-z0-9_\-])" +
+        @"(?:(?<![A-Za-z0-9_\-])" + NotInsideJsonEscape + "|" + AfterJsonEscape + ")" +
         @"(?<key>(?:[A-Za-z0-9]+[_-])*(?:" + Names + @")|[A-Za-z0-9]+password)" +
-        @"(?![A-Za-z0-9_\-])[""']?(?<before>[ \t]*)(?<sep>[:=])(?<after>[ \t]*)" +
-        @"(?:""(?<value>[^""\r\n]*)""|'(?<value>[^'\r\n]*)'|(?<value>\[[A-Za-z_]+\]|[^\s;,&""'}\[\]]+))";
+        @"(?![A-Za-z0-9_\-])" + Quote + @"?(?<before>[ \t]*)(?<sep>[:=])(?<after>[ \t]*)" +
+        // An escaped quote first: in "{\"password\":\"x\"}" inside a JSON string the value ends before the backslash.
+        @"(?:" + EscapedQuote + @"(?<value>(?:(?!" + EscapedQuote + @")[^\r\n])*)" + EscapedQuote +
+        @"|""(?<value>[^""\r\n]*)""|'(?<value>[^'\r\n]*)'" +
+        @"|(?<value>\[[A-Za-z_]+\]|(?:(?!" + EscapedQuote + @")[^\s;,&""'}\[\]])+))";
 
     [GeneratedRegex(KeyValueText, RegexOptions.IgnoreCase)]
     private static partial Regex GeneratedPattern();
@@ -85,7 +92,9 @@ public sealed partial class CredentialDetector : PIIDetectorBase
         foreach (Match pair in CompiledPattern.Matches(text))
         {
             var value = pair.Groups["value"];
-            var quoted = value.Index > 0 && text[value.Index - 1] is '"' or '\'';
+            if (IsWorkingDirectory(pair.Groups["key"].ValueSpan, value.ValueSpan))
+                continue;
+            var quoted = value.Index > 0 && (text[value.Index - 1] is '"' or '\'' || EndsWithEscapedQuote(text.AsSpan(0, value.Index)));
             if (!quoted && value.Length < 3)
                 continue;
             if (!quoted && IsCodeAssignment(text, pair, value))
@@ -105,6 +114,16 @@ public sealed partial class CredentialDetector : PIIDetectorBase
 
     /// <inheritdoc/>
     public override bool ContainsPII(string text) => Detect(text).Count > 0;
+
+    // Shells and audit logs name the working directory pwd. A single segment is taken for one only when it is plain lower
+    // case (/root, /tmp), since a password can begin with a slash too.
+    private static bool IsWorkingDirectory(ReadOnlySpan<char> key, ReadOnlySpan<char> value) =>
+        key.Equals("pwd", StringComparison.OrdinalIgnoreCase) && AbsolutePath().IsMatch(value);
+
+    [GeneratedRegex(@"^(?:/|/[a-z]+/?|(?:/[\w.@+~ \-]+){2,}/?|[A-Za-z]:[\\/].*)$")]
+    private static partial Regex AbsolutePath();
+
+    private static bool EndsWithEscapedQuote(ReadOnlySpan<char> text) => text.EndsWith("\\u0022", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsCodeAssignment(string text, Match pair, Group value)
     {
@@ -129,7 +148,8 @@ public sealed partial class CredentialDetector : PIIDetectorBase
     private static partial Regex Placeholder();
 
     [GeneratedRegex(
-        @"(?<![A-Za-z0-9\-])(?:proxy-)?authorization[""']?[ \t]*:[ \t]*[""']?(?:bearer|basic|token|digest)[ \t]+(?<value>[^\s""',;]+)",
+        @"(?:(?<![A-Za-z0-9\-])" + NotInsideJsonEscape + "|" + AfterJsonEscape + @")(?:proxy-)?authorization" + Quote + @"?[ \t]*:[ \t]*" + Quote +
+        @"?(?:bearer|basic|token|digest)[ \t]+(?<value>(?:(?!" + EscapedQuote + @")[^\s""',;])+)",
         RegexOptions.IgnoreCase)]
     private static partial Regex AuthorizationHeader();
 

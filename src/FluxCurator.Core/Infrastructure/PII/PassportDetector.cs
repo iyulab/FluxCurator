@@ -27,7 +27,7 @@ public sealed partial class PassportDetector : PIIDetectorBase
     protected override string Pattern => PatternText;
 
     private const string PatternText =
-        TokenStart + @"(?:[A-Z]{1,2}[0-9]{6,8}|[A-Z][0-9]{3}[A-Z][0-9]{4}|[0-9]{9})" + TokenEnd;
+        TokenStart + @"(?:[A-Z]{1,2}[0-9]{6,8}|[A-Z][0-9]{3}[A-Z][0-9]{4}|" + NumberStart + @"[0-9]{9})" + TokenEnd;
 
     [GeneratedRegex(PatternText)]
     private static partial Regex GeneratedPattern();

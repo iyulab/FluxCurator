@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Fixed
+- **Breaking (observed output): a value right after an escape sequence of a JSON string is masked.** In a log line serialized as JSON, `"one\n203.0.113.45"` kept the address, because the `n` of `\n` was read as part of the token; every detector was affected. It holds for `\n`, `\r`, `\t`, `\b`, `\f` and `\u003c`, and the escape itself stays, so the masked line is still JSON.
+- **Breaking (observed output): a secret in JSON nested inside a JSON string is masked**: `{\"password\":\"…\"}`, `{\u0022token\u0022:\u0022…\u0022}`, `\"Authorization\":\"Bearer …\"`. The value ends before the escaped quote, which was taken with it before.
+- **Breaking (observed output): the fraction of a decimal number is not reported as an identifier or a phone number** (`1642990909.850305080`). A number written in groups after a list number (`1.010-1234-5678`) still is.
+- **Breaking (observed output): `pwd` with an absolute path is a working directory, not a credential** (`"pwd":"/var/www/html"`, `PWD=/home/deploy`, `pwd=C:\work`). Any other value of `pwd` is masked as before, and so is a path under `password`.
+
 ## [0.23.0] - 2026-12-24
 
 ### Added

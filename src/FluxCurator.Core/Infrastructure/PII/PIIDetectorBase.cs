@@ -11,6 +11,21 @@ public abstract class PIIDetectorBase : IPIIDetector
 {
     private Regex? _compiledPattern;
 
+    // The character of a JSON escape (\n, \t, \u003c): after it the escaped text goes on, whatever letter it ends in.
+    private const string JsonEscapeBody = "(?-i:[bfnrt]|u[0-9A-Fa-f]{4})";
+
+    /// <summary>
+    /// Lookbehind asserting that a match starts right after a JSON escape sequence (<c>\n</c>, <c>\t</c>,
+    /// <c>\u003c</c>), as in a log line serialized as a JSON string.
+    /// </summary>
+    protected const string AfterJsonEscape = @"(?<=\\" + JsonEscapeBody + ")";
+
+    /// <summary>
+    /// Lookbehind asserting that a match does not start at the letter of a JSON escape sequence, so masking never
+    /// takes the <c>n</c> of <c>\n</c> and leaves a backslash that makes the JSON unreadable.
+    /// </summary>
+    protected const string NotInsideJsonEscape = @"(?<!\\(?=" + JsonEscapeBody + "))";
+
     /// <summary>
     /// Lookbehind asserting that a match does not start in the middle of a run of ASCII letters or digits.
     /// Place it at the start of <see cref="Pattern"/> so a detector never reports a slice of a longer token
@@ -19,9 +34,10 @@ public abstract class PIIDetectorBase : IPIIDetector
     /// <remarks>
     /// Unlike <c>\b</c>, which treats every Unicode letter as a word character, this only looks at ASCII
     /// letters and digits, so a value glued to text in a script written without spaces
-    /// (for example <c>연락처010-1234-5678로</c>) still matches.
+    /// (for example <c>연락처010-1234-5678로</c>) still matches. The letter of a JSON escape sequence is not part of the
+    /// token after it: the address in <c>one\n203.0.113.45</c> starts at the 2.
     /// </remarks>
-    protected const string TokenStart = "(?<![0-9A-Za-z])";
+    protected const string TokenStart = "(?:(?<![0-9A-Za-z])" + NotInsideJsonEscape + "|" + AfterJsonEscape + ")";
 
     /// <summary>
     /// Lookahead asserting that a match does not end in the middle of a run of ASCII letters or digits.
@@ -33,9 +49,12 @@ public abstract class PIIDetectorBase : IPIIDetector
     /// <see cref="TokenStart"/>, and additionally not a group of a longer hyphenated or colon-separated number: a
     /// match does not start right after a digit and a hyphen, or a digit and a colon. Use it for numeric
     /// identifiers, so the last group of <c>550e8400-e29b-41d4-a716-446655440000</c> is not read as a twelve-digit
-    /// ID on its own, and the seconds of <c>10:24:03.5968830</c> are not read as a phone number.
+    /// ID on its own, and the seconds of <c>10:24:03.5968830</c> are not read as a phone number. The fraction of a
+    /// decimal number (<c>1642990909.850305080</c>) is not an identifier either; a number written in groups after a
+    /// list number (<c>1.010-1234-5678</c>) is.
     /// </summary>
-    protected const string NumberStart = TokenStart + "(?<![0-9][-:])";
+    protected const string NumberStart =
+        TokenStart + "(?<![0-9][-:])" + @"(?<![0-9]\.(?=[0-9])(?![0-9]{1,6}[-.][0-9]|[0-9]{1,4} [0-9]))";
 
     /// <summary>
     /// The counterpart of <see cref="NumberStart"/>: <see cref="TokenEnd"/>, and a match does not end right before

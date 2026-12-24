@@ -26,7 +26,7 @@ public sealed partial class EmailDetector : PIIDetectorBase
     protected override string Pattern => PatternText;
 
     private const string PatternText =
-        @"(?<![\p{L}\p{M}\p{N}._%+-])" +
+        @"(?:(?<![\p{L}\p{M}\p{N}._%+-])" + NotInsideJsonEscape + "|" + AfterJsonEscape + ")" +
         @"[\p{L}\p{M}\p{N}._%+-]+@" +
         // Not the userinfo@host of a URL's authority (scheme://user:password@host, https://token@host): that is a
         // credential or a user name and a host, not an address someone receives mail at. Checked only once an @ has
