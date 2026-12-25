@@ -9,6 +9,7 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 ### Fixed
 - **Breaking (observed output): a text the strategy returned as one chunk is split when it is larger than `MaxChunkSize`.** Balancing ran only on two or more chunks, so a list or a log without sentence ends came back whole, however long. `EnableChunkBalancing = false` keeps the strategy's own chunks.
 - **Breaking (observed output): an oversized chunk without sentence ends is split between lines, or between words, not inside a word.** A surrogate pair is never cut.
+- **Breaking (observed output): a chunk repeats about `OverlapSize` tokens of the one before it, not a whole code block, log or list.** The overlap went back to the start of a sentence, however far: a text without sentence ends came out twice. Past twice `OverlapSize` it now starts at a line, or at a word. An overlap no longer starts inside a fenced block that ends in it, so the text after a block is not read as code.
 
 ## [0.24.0] - 2026-12-24
 

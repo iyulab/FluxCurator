@@ -186,35 +186,85 @@ public abstract class ChunkerBase : IChunker
     }
 
     /// <summary>
-    /// Extracts overlap content from the end of a chunk.
+    /// The end of a chunk that the next one repeats: about <paramref name="overlapSize"/> tokens, from the start of a sentence
+    /// when that takes at most twice as many. A longer sentence (a code block, a log or a list has no sentence ends) is not
+    /// repeated whole: the overlap then starts at a line of it, or at a word.
     /// </summary>
     protected static string? ExtractOverlapContent(string previousChunk, int overlapSize, ILanguageProfile profile)
     {
         if (overlapSize <= 0 || string.IsNullOrEmpty(previousChunk))
             return null;
 
-        int targetTokens = overlapSize;
         int currentTokens = 0;
         int startIndex = previousChunk.Length;
 
         // Work backwards to find overlap start
-        for (int i = previousChunk.Length - 1; i >= 0 && currentTokens < targetTokens; i--)
+        for (int i = previousChunk.Length - 1; i >= 0 && currentTokens < overlapSize; i--)
         {
             startIndex = i;
             currentTokens = profile.EstimateTokenCount(previousChunk[i..]);
         }
 
         // Try to align to sentence boundary
-        var sentenceBoundaries = profile.FindSentenceBoundaries(previousChunk);
-        foreach (var boundary in sentenceBoundaries.Reverse())
+        var sentenceStart = -1;
+        foreach (var boundary in profile.FindSentenceBoundaries(previousChunk))
         {
-            if (boundary <= startIndex)
-            {
-                startIndex = boundary;
+            if (boundary > startIndex)
                 break;
-            }
+
+            sentenceStart = boundary;
         }
 
-        return previousChunk[startIndex..];
+        startIndex = sentenceStart >= 0 && profile.EstimateTokenCount(previousChunk[sentenceStart..]) <= overlapSize * 2
+            ? sentenceStart
+            : LineOrWordStart(previousChunk, startIndex);
+        startIndex = AfterClosingFence(previousChunk, startIndex);
+
+        return startIndex < previousChunk.Length ? previousChunk[startIndex..] : null;
+    }
+
+    // The first line that starts at or after the position, or the first word when no line does.
+    private static int LineOrWordStart(string text, int position)
+    {
+        if (position == 0 || text[position - 1] == '\n')
+            return position;
+
+        var line = text.IndexOf('\n', position);
+        if (line >= 0 && !string.IsNullOrWhiteSpace(text[line..]))
+            return line + 1;
+
+        for (var i = position; i < text.Length; i++)
+        {
+            if (char.IsWhiteSpace(text[i - 1]) && !char.IsWhiteSpace(text[i]))
+                return i;
+        }
+
+        return char.IsLowSurrogate(text[position]) ? position + 1 : position;
+    }
+
+    // An overlap that starts inside a fenced block and holds its closing fence would open a block with that fence, and the
+    // text after it would read as code: such an overlap starts after the block.
+    private static int AfterClosingFence(string text, int start)
+    {
+        var inside = false;
+        for (var lineStart = 0; lineStart < text.Length;)
+        {
+            var lineEnd = text.IndexOf('\n', lineStart);
+            var next = lineEnd < 0 ? text.Length : lineEnd + 1;
+            if (text.AsSpan(lineStart, next - lineStart).TrimStart().StartsWith("```", StringComparison.Ordinal))
+            {
+                if (inside && lineStart >= start)
+                    return next;
+
+                if (lineStart >= start)
+                    return start;
+
+                inside = !inside;
+            }
+
+            lineStart = next;
+        }
+
+        return start;
     }
 }
