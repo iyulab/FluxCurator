@@ -76,10 +76,15 @@ public sealed partial class KoreaRRNDetector : NationalIdDetectorBase
         // Validate checksum using Modulo-11
         if (!ValidateChecksum(normalized))
         {
-            // Pattern and date valid but checksum fails
-            // Could be a typo or fake number - still flag it as PII
-            // Must be >= MinConfidence(0.8) to prevent Phone detector collision
-            confidence = 0.85f;
+            // Numbers issued since October 2020 end in random digits, so for them the check digit says nothing.
+            if (HasRandomLastDigits(normalized))
+            {
+                confidence = 0.95f;
+                return true;
+            }
+
+            // An older number, mistyped - or a number changed after October 2020, which keeps its birth date.
+            confidence = WrongCheckDigit;
             return true; // Still consider it PII even with invalid checksum
         }
 
@@ -87,6 +92,31 @@ public sealed partial class KoreaRRNDetector : NationalIdDetectorBase
         confidence = 0.99f;
         return true;
     }
+
+    private static readonly string[] Words =
+    [
+        "주민등록", "주민번호", "외국인등록번호", "거소신고번호", "resident registration", "rrn", "jumin",
+    ];
+
+    private protected override IReadOnlyList<string>? IdWords => Words;
+
+    /// <inheritdoc/>
+    // The birth date is evidence without a check digit; the hyphen or a word that names the number makes it certain.
+    protected override bool ValidateMatch(string text, int index, string value, out float confidence)
+    {
+        if (!ValidateMatch(value, out confidence))
+            return false;
+
+        if (confidence == WrongCheckDigit && (value[6] == '-' || IsNamedBefore(text, index)))
+            confidence = 0.95f;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the birth date is in or after October 2020, when the digits after the gender digit became random.
+    /// </summary>
+    private static bool HasRandomLastDigits(string rrn) =>
+        rrn[6] is '3' or '4' or '7' or '8' && string.CompareOrdinal(rrn, 0, "2010", 0, 4) >= 0;
 
     /// <summary>
     /// Validates the birth date portion of the RRN.

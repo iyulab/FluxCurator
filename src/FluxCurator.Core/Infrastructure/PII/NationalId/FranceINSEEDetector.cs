@@ -32,6 +32,15 @@ public sealed partial class FranceINSEEDetector : NationalIdDetectorBase
     /// <inheritdoc/>
     public override string Name => "France INSEE Detector";
 
+    private static readonly string[] Words =
+    [
+        "insee", "nir", "sécurité sociale", "securite sociale", "sécu",
+    ];
+
+    private protected override IReadOnlyList<string>? IdWords => Words;
+
+    private protected override int WrittenSeparators => 6;
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 
@@ -91,8 +100,7 @@ public sealed partial class FranceINSEEDetector : NationalIdDetectorBase
         if (!ValidateCheckDigits(normalized))
         {
             // Format valid but checksum fails — still PII
-            // Must be >= MinConfidence(0.8) to avoid being filtered out
-            confidence = 0.85f;
+            confidence = WrongCheckDigit;
             return true;
         }
 

@@ -87,8 +87,7 @@ public sealed partial class ChinaIdCardDetector : NationalIdDetectorBase
         if (!ValidateCheckCharacter(normalized))
         {
             // Pattern and date valid but checksum fails — still PII
-            // Must be >= MinConfidence(0.8) to avoid being filtered out
-            confidence = 0.85f;
+            confidence = WrongCheckDigit;
             return true;
         }
 

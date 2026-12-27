@@ -25,6 +25,13 @@ public sealed partial class USSSNDetector : NationalIdDetectorBase
     /// <inheritdoc/>
     public override string Name => "US SSN Detector";
 
+    private static readonly string[] Words =
+    [
+        "ssn", "social security", "social_security", "사회보장번호",
+    ];
+
+    private protected override IReadOnlyList<string>? IdWords => Words;
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 
@@ -98,6 +105,12 @@ public sealed partial class USSSNDetector : NationalIdDetectorBase
         confidence = 0.95f;
         return true;
     }
+
+    /// <inheritdoc/>
+    // An SSN has no check digit, so nine digits are one only in the written form or after a word that names it.
+    protected override bool ValidateMatch(string text, int index, string value, out float confidence) =>
+        ValidateMatch(value, out confidence)
+        && ((value.Length == 11 && value[3] is '-' or ' ' && value[6] == value[3]) || IsNamedBefore(text, index));
 
     /// <summary>
     /// Checks if the SSN is a known test/sample SSN.

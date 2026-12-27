@@ -318,14 +318,15 @@ public class PIIMaskerTests
     {
         var options = new PIIMaskingOptions
         {
-            Strategy = MaskingStrategy.Hash
+            Strategy = MaskingStrategy.Hash,
+            HashKey = new byte[PIIMaskingOptions.MinHashKeyLength]
         };
         var masker = new PIIMasker(options);
 
         var result = masker.Mask("Email: test@example.com");
 
         Assert.DoesNotContain("test@example.com", result.MaskedText);
-        Assert.Matches(@"\[HASH:[0-9a-f]{8}\]", result.MaskedText);
+        Assert.Matches(@"\[HASH:[0-9a-f]{32}\]", result.MaskedText);
     }
 
     [Fact]
@@ -333,7 +334,8 @@ public class PIIMaskerTests
     {
         var options = new PIIMaskingOptions
         {
-            Strategy = MaskingStrategy.Hash
+            Strategy = MaskingStrategy.Hash,
+            HashKey = new byte[PIIMaskingOptions.MinHashKeyLength]
         };
         var masker = new PIIMasker(options);
 

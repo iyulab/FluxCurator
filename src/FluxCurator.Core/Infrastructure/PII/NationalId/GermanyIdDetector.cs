@@ -25,6 +25,13 @@ public sealed partial class GermanyIdDetector : NationalIdDetectorBase
     /// <inheritdoc/>
     public override string Name => "Germany ID Detector";
 
+    private static readonly string[] Words =
+    [
+        "steuer-id", "steuerid", "steuer-identifikationsnummer", "steueridentifikationsnummer", "identifikationsnummer", "idnr", "personalausweis", "personalausweisnummer", "ausweisnummer", "ausweis-nr", "ausweis", "id card",
+    ];
+
+    private protected override IReadOnlyList<string>? IdWords => Words;
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 
@@ -110,8 +117,7 @@ public sealed partial class GermanyIdDetector : NationalIdDetectorBase
         if (!ValidateSteuerIDCheckDigit(id))
         {
             // Check digit fails but format/structure valid — still PII
-            // Must be >= MinConfidence(0.8) to avoid being filtered out
-            confidence = 0.85f;
+            confidence = WrongCheckDigit;
             return true;
         }
 
@@ -184,7 +190,7 @@ public sealed partial class GermanyIdDetector : NationalIdDetectorBase
             sum += v * weights[i % 3];
         }
 
-        confidence = sum % 10 == id[9] - '0' ? 0.95f : 0.85f;
+        confidence = sum % 10 == id[9] - '0' ? 0.95f : WrongCheckDigit;
         return true;
     }
 }

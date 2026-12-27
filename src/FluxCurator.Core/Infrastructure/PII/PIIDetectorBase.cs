@@ -105,14 +105,8 @@ public abstract class PIIDetectorBase : IPIIDetector
 
         foreach (Match match in regexMatches)
         {
-            if (ValidateMatch(match.Value, out var confidence))
-            {
-                matches.Add(PIIMatch.Create(
-                    PIIType,
-                    match.Value,
-                    match.Index,
-                    confidence));
-            }
+            if (ValidateMatch(text, match.Index, match.Value, out var confidence))
+                matches.Add(CreateMatch(match.Value, match.Index, confidence));
         }
 
         return matches;
@@ -126,7 +120,7 @@ public abstract class PIIDetectorBase : IPIIDetector
 
         foreach (Match match in CompiledPattern.Matches(text))
         {
-            if (ValidateMatch(match.Value, out _))
+            if (ValidateMatch(text, match.Index, match.Value, out _))
                 return true;
         }
 
@@ -145,6 +139,21 @@ public abstract class PIIDetectorBase : IPIIDetector
         confidence = 1.0f;
         return true;
     }
+
+    /// <summary>
+    /// Validates a matched value where it stands in the text, for a value whose shape alone does not say what it is.
+    /// The default judges the value alone (<see cref="ValidateMatch(string, out float)"/>).
+    /// </summary>
+    /// <param name="text">The text being searched.</param>
+    /// <param name="index">Where the value starts in <paramref name="text"/>.</param>
+    /// <param name="value">The matched value to validate.</param>
+    /// <param name="confidence">The confidence score (0.0 to 1.0).</param>
+    /// <returns>True if the match is valid.</returns>
+    protected virtual bool ValidateMatch(string text, int index, string value, out float confidence) =>
+        ValidateMatch(value, out confidence);
+
+    private protected virtual PIIMatch CreateMatch(string value, int index, float confidence) =>
+        PIIMatch.Create(PIIType, value, index, confidence);
 
     /// <summary>
     /// Whether one of <paramref name="words"/> appears on the same line within <paramref name="window"/> characters

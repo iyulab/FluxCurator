@@ -25,6 +25,15 @@ public sealed partial class BrazilCPFDetector : NationalIdDetectorBase
     /// <inheritdoc/>
     public override string Name => "Brazil CPF Detector";
 
+    private static readonly string[] Words =
+    [
+        "cpf", "cadastro de pessoas",
+    ];
+
+    private protected override IReadOnlyList<string>? IdWords => Words;
+
+    private protected override int WrittenSeparators => 3;
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 
@@ -66,8 +75,7 @@ public sealed partial class BrazilCPFDetector : NationalIdDetectorBase
         if (firstCheckDigit != (normalized[9] - '0'))
         {
             // First check digit fails but format valid — still PII
-            // Must be >= MinConfidence(0.8) to avoid being filtered out
-            confidence = 0.85f;
+            confidence = WrongCheckDigit;
             return true;
         }
 
@@ -76,7 +84,7 @@ public sealed partial class BrazilCPFDetector : NationalIdDetectorBase
         if (secondCheckDigit != (normalized[10] - '0'))
         {
             // Second check digit fails but format valid — still PII
-            confidence = 0.85f;
+            confidence = WrongCheckDigit;
             return true;
         }
 

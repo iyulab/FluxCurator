@@ -1,5 +1,7 @@
 namespace FluxCurator.Core.Domain;
 
+using System.Text.Json.Serialization;
+
 /// <summary>
 /// Masking strategy for PII replacement.
 /// </summary>
@@ -27,12 +29,14 @@ public enum MaskingStrategy
     Redact,
 
     /// <summary>
-    /// Partial masking preserving some characters: jo**@ex****.com
+    /// Partial masking preserving some characters: jo**@ex****.com. A national ID is hidden whole except the birth date of a
+    /// Korean number; a credential is hidden whole.
     /// </summary>
     Partial,
 
     /// <summary>
-    /// Hash the value: [HASH:a1b2c3d4]
+    /// Replace with a keyed hash (HMAC-SHA256, 128 bits): [HASH:9f86d081884c7d659a2feaa0c55ad015]. The same value gives the
+    /// same hash under one key. Needs <see cref="PIIMaskingOptions.HashKey"/>.
     /// </summary>
     Hash,
 
@@ -117,6 +121,18 @@ public sealed class PIIMaskingOptions
     /// Default: 2.
     /// </summary>
     public int PartialPreserveCount { get; set; } = 2;
+
+    /// <summary>
+    /// The secret key <see cref="MaskingStrategy.Hash"/> computes its HMAC-SHA256 with, at least
+    /// <see cref="MinHashKeyLength"/> bytes; keep it out of the masked data. The strategy is refused without one: phone and
+    /// ID numbers are few enough that a hash without a key is undone by hashing every possible number. The same value gives
+    /// the same hash only under the same key.
+    /// </summary>
+    [JsonIgnore]
+    public ReadOnlyMemory<byte> HashKey { get; set; }
+
+    /// <summary>The shortest <see cref="HashKey"/> accepted, in bytes.</summary>
+    public const int MinHashKeyLength = 16;
 
     /// <summary>
     /// Gets the token format for a specific PII type.

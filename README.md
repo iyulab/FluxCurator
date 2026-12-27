@@ -25,7 +25,7 @@ FluxCurator is a text preprocessing library for RAG (Retrieval-Augmented Generat
 |---------|-------------|-------------------|
 | Text refinement — remove blank/duplicate lines, empty list markers, custom patterns; Markdown fenced code blocks come back exactly as written | `Curator.WithTextRefinement(...)`, `Curator.RefineText`, `TextRefiner`; `MarkdownFences.Shielded(text, step)` runs your own prose step with the blocks hidden; `MarkdownFences.Shield(text)` -> `FenceShield.ModelText` / `RestoreModelAnswer` / `UnsafeToSend` hides code from an LLM step | Opt-in: call `WithTextRefinement` (presets on `TextRefineOptions`) |
 | Multilingual PII masking — emails, phones, national IDs (13 countries), credit cards, IP addresses, bank accounts, passports, Korean driver's licenses, credentials (passwords, API keys, tokens, authorization headers, connection-string passwords, private keys, URL secrets), MAC addresses | `Curator.WithPIIMasking(...)` then `MaskPII` / `DetectPII` / `ContainsPII`; `PIIMasker` | Opt-in: call `WithPIIMasking` (`MaskPII` throws until you do); DI: `FluxCuratorOptions.EnablePIIMasking`. The default `TypesToMask` is `PIIType.Common` (email, phone, national ID, credit card); IP, bank account, passport, driver's license, credential and MAC address need `TypesToMask` set to include them (or `PIIMaskingOptions.Strict`, which uses `PIIType.All`). The Korean preset `PIIMaskingOptions.ForLanguage("ko")` adds passport and driver's license numbers — the unique identifiers of PIPA Art. 24 |
-| National ID checksum validation — SSN (US), RRN (Korea), Aadhaar (India), SIN (Canada), … | `NationalIdRegistry`, `NationalIdDetectorBase` | On whenever PII masking is on; all 13 detectors are registered by default |
+| National IDs of 13 countries — RRN (Korea), SSN (US), My Number (Japan), … — by check digit, written form or a word that names them | `NationalIdRegistry`, `NationalIdDetectorBase` | On whenever PII masking is on; all 13 detectors are registered by default |
 | Custom PII detectors | `Curator.RegisterPIIDetector`, `PIIMasker.RegisterDetector`, `PIIDetectorBase` | Opt-in: register your detector |
 | Content filtering — rule and blocklist based | `Curator.WithContentFiltering(...)` then `FilterContent`; `RuleBasedFilter`, `ContentFilterManager` | Opt-in: call `WithContentFiltering`. **No word lists are built in** — supply `ContentFilterOptions.CustomBlocklist` / `CustomPatterns` (or `RuleBasedFilter.AddRule`), otherwise nothing is filtered |
 | Rule-based chunking — `Auto`, `Sentence`, `Paragraph`, `Token` | `Curator.ChunkAsync`, `IChunkerFactory.CreateChunker` | Default: `ChunkOptions.Strategy = Auto` |
@@ -347,29 +347,41 @@ A value the text marks as a machine identifier is not reported, whatever its sha
 `PIIMaskingOptions.NonPiiKeys` (`uid=`, `auid=`, `pid=`, `port=`, `"ts": …`, journald fields - see `DefaultNonPiiKeys`;
 add your own keys or clear the set), and a segment of a compound identifier such as a journald cursor
 (`s=4bf9…;i=43b37;m=0161431588;t=65c9…`). The same number under another key (`phone=`, `"user":`) is still masked.
-Other values are read by shape: a run that happens to have a valid date and checksum (a timestamp, an order number)
-can still be reported as an ID or a card number; raise `MinConfidence`, add its key to `NonPiiKeys`, or filter such
-fields before masking. A custom detector deriving from
+Other values are read by shape: a run that happens to have a valid check digit (an order number, a timestamp) can still
+be reported as an ID or a card number; set `LanguageCodes` to the countries you expect, add its key to `NonPiiKeys`, or
+filter such fields before masking. A custom detector deriving from
 `PIIDetectorBase` gets the same behaviour by placing `TokenStart`/`TokenEnd` (or, for numeric IDs,
 `NumberStart`/`NumberEnd`) around its `Pattern`.
 
 ### National ID Types by Country
 
-| Country | Language Code | ID Type | Validation |
-|---------|---------------|---------|------------|
-| Korea | `ko` | Resident Registration Number (RRN) | Modulo-11 checksum |
-| USA | `en-US` | Social Security Number (SSN) | Area/Group validation |
-| UK | `en-GB` | National Insurance Number (NINO) | Prefix/Suffix validation |
-| Japan | `ja` | My Number | Check digit validation |
-| China | `zh-CN` | ID Card Number | ISO 7064 MOD 11-2 |
-| Germany | `de` | Personalausweis / Steuer-ID | Check digit validation |
-| France | `fr` | INSEE Number | Modulo-97 validation |
-| Spain | `es` | DNI / NIE | Check letter validation |
-| Brazil | `pt-BR` | CPF | Dual Modulo-11 |
-| Italy | `it` | Codice Fiscale | Check character validation |
-| India | `hi` | Aadhaar | Verhoeff checksum |
-| Canada | `en-CA` | Social Insurance Number (SIN) | Luhn algorithm |
-| Australia | `en-AU` | Tax File Number (TFN) | Weighted sum mod 11 |
+A bare number of the right length is not enough. **Without evidence** says what happens to a value whose check digit
+does not hold (or that has none), written without separators and without a word that names it:
+
+| Country | Language Code | ID Type | Validation | Without evidence |
+|---------|---------------|---------|------------|------------------|
+| Korea | `ko` | Resident Registration Number (RRN) | Birth date; Modulo-11 checksum | reported at 0.85 |
+| USA | `en-US` | Social Security Number (SSN) | Area/Group validation; no check digit | left alone |
+| UK | `en-GB` | National Insurance Number (NINO) | Prefix/Suffix validation; no check digit | reported |
+| Japan | `ja` | My Number | Check digit validation | left alone |
+| China | `zh-CN` | ID Card Number | Region, birth date; ISO 7064 MOD 11-2 | reported at 0.85 |
+| Germany | `de` | Personalausweis / Steuer-ID | Check digit validation | left alone |
+| France | `fr` | INSEE Number | Modulo-97 validation | left alone |
+| Spain | `es` | DNI / NIE | Check letter validation | left alone |
+| Brazil | `pt-BR` | CPF | Dual Modulo-11 | left alone |
+| Italy | `it` | Codice Fiscale | Birth date; check character validation | reported at 0.85 |
+| India | `hi` | Aadhaar | Verhoeff checksum | left alone, in every form |
+| Canada | `en-CA` | Social Insurance Number (SIN) | Luhn algorithm | left alone, in every form |
+| Australia | `en-AU` | Tax File Number (TFN) | Weighted sum mod 11 | left alone, in every form |
+
+- **The evidence** is the written form (`234-56-7890`, `1234-5678-9012`, `123.456.789-01`) or a word that names the
+  number within 40 characters before it on the same line (`SSN`, `social security`, `マイナンバー`, `CPF`, `DNI`, `INSEE`,
+  `Personalausweis`, `national id`, …). A column of bare nine-digit SSNs under a header line has neither: mask such a
+  field by its name, or register a detector for it.
+- **A Korean number** issued or changed since October 2020 ends in random digits, so its old checksum proves nothing. With
+  the hyphen, after `주민등록번호` / `주민번호`, or with a birth date since then, it is reported at 0.95 or more whatever the
+  checksum, so a `MinConfidence` of 0.9 keeps it.
+- `PIIMatch.NationalIdType` says which ID a match is (`RRN`, `SSN`, …).
 
 ## Configuration Options
 
@@ -417,9 +429,21 @@ Choose the right preset based on your embedding model's context window:
 | `Asterisk` | every character replaced by `*` (`****************`) |
 | `Character` | every character replaced by `X` |
 | `Redact` | `[REDACTED]` |
-| `Partial` | `jo**@ex****.com` |
-| `Hash` | `[HASH:a1b2c3d4]` |
+| `Partial` | `jo**@ex****.com`; a national ID whole, except the birth date of a Korean number (`850101*******`); a credential whole |
+| `Hash` | `[HASH:9f86d081884c7d659a2feaa0c55ad015]` - HMAC-SHA256 under `HashKey` |
 | `Remove` | *(empty)* |
+
+`Hash` needs a secret key of at least 16 bytes and is refused without one: there are few enough phone and ID numbers to
+hash them all, so a hash without a key can be undone. Keep the key apart from the masked text; whoever has both can still
+undo it. The same value gives the same hash under one key, so records can be joined.
+
+```csharp
+var options = new PIIMaskingOptions
+{
+    Strategy = MaskingStrategy.Hash,
+    HashKey = Convert.FromBase64String(Environment.GetEnvironmentVariable("PII_HASH_KEY")!)
+};
+```
 
 ## Extensibility
 

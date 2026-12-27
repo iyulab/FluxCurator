@@ -28,6 +28,13 @@ public sealed partial class SpainDNIDetector : NationalIdDetectorBase
     /// <inheritdoc/>
     public override string Name => "Spain DNI/NIE Detector";
 
+    private static readonly string[] Words =
+    [
+        "dni", "nie", "nif", "documento nacional de identidad",
+    ];
+
+    private protected override IReadOnlyList<string>? IdWords => Words;
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 
@@ -73,8 +80,7 @@ public sealed partial class SpainDNIDetector : NationalIdDetectorBase
         if (!ValidateCheckLetter(normalized, isNIE))
         {
             // Format valid but check letter wrong — still PII
-            // Must be >= MinConfidence(0.8) to avoid being filtered out
-            confidence = 0.85f;
+            confidence = WrongCheckDigit;
             return true;
         }
 

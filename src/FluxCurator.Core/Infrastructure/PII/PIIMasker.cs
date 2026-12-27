@@ -41,6 +41,7 @@ public sealed class PIIMasker : IPIIMasker
     {
         Options = options ?? throw new ArgumentNullException(nameof(options));
         _nationalIdRegistry = nationalIdRegistry ?? throw new ArgumentNullException(nameof(nationalIdRegistry));
+        RequireHashKey();
         RegisterDefaultDetectors();
     }
 
@@ -340,7 +341,7 @@ public sealed class PIIMasker : IPIIMasker
             MaskingStrategy.Asterisk => MaskWithCharacter(match.Value, '*'),
             MaskingStrategy.Character => MaskWithCharacter(match.Value, 'X'),
             MaskingStrategy.Redact => "[REDACTED]",
-            MaskingStrategy.Partial => MaskPartial(match.Value, match.Type),
+            MaskingStrategy.Partial => MaskPartial(match),
             MaskingStrategy.Hash => MaskWithHash(match.Value),
             MaskingStrategy.Remove => string.Empty,
             _ => Options.GetToken(match.Type)
@@ -358,16 +359,17 @@ public sealed class PIIMasker : IPIIMasker
     /// <summary>
     /// Partially masks a value, preserving some characters.
     /// </summary>
-    private string MaskPartial(string value, PIIType type)
+    private string MaskPartial(PIIMatch match)
     {
+        var value = match.Value;
         if (value.Length <= Options.PartialPreserveCount * 2)
-            return new string(Options.MaskCharacter, value.Length);
+            return Masked(value.Length);
 
         var preserveStart = Options.PartialPreserveCount;
         var preserveEnd = Options.PartialPreserveCount;
 
         // Adjust based on PII type
-        switch (type)
+        switch (match.Type)
         {
             case PIIType.Email:
                 // Show first 2 chars and domain: jo**@ex****.com
@@ -376,13 +378,11 @@ public sealed class PIIMasker : IPIIMasker
                 {
                     var local = value[..atIndex];
                     var domain = value[(atIndex + 1)..];
-                    var maskedLocal = local.Length > 2
-                        ? local[..2] + new string('*', local.Length - 2)
-                        : local;
+                    var maskedLocal = ShowFirst(local);
                     var dotIndex = domain.LastIndexOf('.');
-                    var maskedDomain = dotIndex > 2
-                        ? domain[..2] + new string('*', dotIndex - 2) + domain[dotIndex..]
-                        : domain;
+                    var maskedDomain = dotIndex > 0
+                        ? ShowFirst(domain[..dotIndex]) + domain[dotIndex..]
+                        : ShowFirst(domain);
                     return maskedLocal + "@" + maskedDomain;
                 }
                 break;
@@ -391,7 +391,7 @@ public sealed class PIIMasker : IPIIMasker
                 // Show last 4 digits: ***-****-5678
                 if (value.Length >= 4)
                 {
-                    return new string('*', value.Length - 4) + value[^4..];
+                    return Masked(value.Length - 4) + value[^4..];
                 }
                 break;
 
@@ -399,22 +399,19 @@ public sealed class PIIMasker : IPIIMasker
                 // Show last 4 digits: ****-****-****-3456
                 if (value.Length >= 4)
                 {
-                    return new string('*', value.Length - 4) + value[^4..];
+                    return Masked(value.Length - 4) + value[^4..];
                 }
                 break;
 
             case PIIType.NationalId:
-                // Show first 6 characters for national IDs: 901231-*******
-                if (value.Length >= 7)
-                {
-                    var normalized = value.Replace("-", "").Replace(" ", "");
-                    if (normalized.Length >= 6)
-                    {
-                        var maskLength = Math.Max(normalized.Length - 6, 0);
-                        return normalized[..6] + new string('*', maskLength);
-                    }
-                }
-                break;
+                // The birth date of a Korean number: 901231*******. No other country has a part that is safe to show -
+                // six of the nine digits of an SSN leave a thousand numbers to try.
+                if (match.NationalIdType == "RRN")
+                    return NormalizedDigits(value)[..6] + Masked(7);
+                return Masked(value.Length);
+
+            case PIIType.Credential:
+                return Masked(value.Length);
 
             case PIIType.IPAddress:
                 // Show first octet only: 192.***.***.***
@@ -424,13 +421,13 @@ public sealed class PIIMasker : IPIIMasker
                 {
                     // IPv4: show first octet
                     var firstOctet = value[..dotIndex2];
-                    return firstOctet + ".***.***.***";
+                    return firstOctet + string.Concat(Enumerable.Repeat("." + Masked(3), 3));
                 }
                 if (colonIndex >= 0)
                 {
                     // IPv6: show first group
                     var firstGroup = value[..colonIndex];
-                    return firstGroup + ":****:****:****";
+                    return firstGroup + string.Concat(Enumerable.Repeat(":" + Masked(4), 3));
                 }
                 break;
         }
@@ -440,17 +437,36 @@ public sealed class PIIMasker : IPIIMasker
         var end = value[^preserveEnd..];
         var middleLength = value.Length - preserveStart - preserveEnd;
 
-        return start + new string(Options.MaskCharacter, middleLength) + end;
+        return start + Masked(middleLength) + end;
+
+        string Masked(int length) => new(Options.MaskCharacter, length);
+
+        // The first two characters, or one fewer than there are.
+        string ShowFirst(string part)
+        {
+            var shown = Math.Min(2, part.Length - 1);
+            return part[..shown] + Masked(part.Length - shown);
+        }
     }
 
+    private static string NormalizedDigits(string value) => string.Concat(value.Where(char.IsAsciiDigit));
+
     /// <summary>
-    /// Masks a value with a hash.
+    /// Masks a value with the first 128 bits of its HMAC-SHA256 under <see cref="PIIMaskingOptions.HashKey"/>.
     /// </summary>
-    private static string MaskWithHash(string value)
+    private string MaskWithHash(string value)
     {
-        var bytes = Encoding.UTF8.GetBytes(value);
-        var hash = SHA256.HashData(bytes);
-        var hashString = Convert.ToHexString(hash)[..8].ToLowerInvariant();
-        return $"[HASH:{hashString}]";
+        RequireHashKey();
+        var hash = HMACSHA256.HashData(Options.HashKey.Span, Encoding.UTF8.GetBytes(value));
+        return $"[HASH:{Convert.ToHexStringLower(hash.AsSpan(0, 16))}]";
+    }
+
+    private void RequireHashKey()
+    {
+        if (Options.Strategy == MaskingStrategy.Hash && Options.HashKey.Length < PIIMaskingOptions.MinHashKeyLength)
+        {
+            throw new ArgumentException(
+                $"MaskingStrategy.Hash needs PIIMaskingOptions.HashKey, a secret key of at least {PIIMaskingOptions.MinHashKeyLength} bytes.");
+        }
     }
 }

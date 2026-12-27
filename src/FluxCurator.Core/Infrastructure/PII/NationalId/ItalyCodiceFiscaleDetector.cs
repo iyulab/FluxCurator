@@ -157,8 +157,7 @@ public sealed partial class ItalyCodiceFiscaleDetector : NationalIdDetectorBase
         if (!ValidateCheckCharacter(normalized))
         {
             // Check character fails but format/structure valid — still PII
-            // Must be >= MinConfidence(0.8) to avoid being filtered out
-            confidence = 0.85f;
+            confidence = WrongCheckDigit;
             return true;
         }
 

@@ -156,6 +156,12 @@ public sealed class PIIMatch
     public float Confidence { get; init; } = 1.0f;
 
     /// <summary>
+    /// Which national ID a <see cref="PIIType.NationalId"/> match is, as its detector names it (<c>RRN</c>, <c>SSN</c>,
+    /// <c>My Number</c>, ...); null for every other type.
+    /// </summary>
+    public string? NationalIdType { get; init; }
+
+    /// <summary>
     /// Gets or sets the masked replacement value.
     /// </summary>
     public string? MaskedValue { get; set; }
@@ -168,7 +174,10 @@ public sealed class PIIMatch
     /// <summary>
     /// Creates a new PII match.
     /// </summary>
-    public static PIIMatch Create(PIIType type, string value, int startIndex, float confidence = 1.0f)
+    public static PIIMatch Create(PIIType type, string value, int startIndex, float confidence = 1.0f) =>
+        Create(type, value, startIndex, confidence, nationalIdType: null);
+
+    internal static PIIMatch Create(PIIType type, string value, int startIndex, float confidence, string? nationalIdType)
     {
         return new PIIMatch
         {
@@ -176,7 +185,8 @@ public sealed class PIIMatch
             Value = value,
             StartIndex = startIndex,
             EndIndex = startIndex + value.Length,
-            Confidence = confidence
+            Confidence = confidence,
+            NationalIdType = nationalIdType
         };
     }
 }

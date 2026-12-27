@@ -27,6 +27,15 @@ public sealed partial class JapanMyNumberDetector : NationalIdDetectorBase
     /// <inheritdoc/>
     public override string Name => "Japan My Number Detector";
 
+    private static readonly string[] Words =
+    [
+        "マイナンバー", "個人番号", "my number", "mynumber", "my_number", "individual number",
+    ];
+
+    private protected override IReadOnlyList<string>? IdWords => Words;
+
+    private protected override int WrittenSeparators => 2;
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 
@@ -67,8 +76,7 @@ public sealed partial class JapanMyNumberDetector : NationalIdDetectorBase
         if (!ValidateCheckDigit(normalized))
         {
             // Pattern valid but checksum fails — still PII
-            // Must be >= MinConfidence(0.8) to avoid being filtered out
-            confidence = 0.85f;
+            confidence = WrongCheckDigit;
             return true;
         }
 

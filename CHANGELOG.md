@@ -6,7 +6,18 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ## [Unreleased]
 
+### Added
+- `PIIMatch.NationalIdType` names the national ID a match is (`RRN`, `SSN`, `My Number`, …); null for other types.
+- `PIIDetectorBase.ValidateMatch(text, index, value, out confidence)`: a detector can judge a value by the text around it.
+
+### Changed
+- **Breaking: `MaskingStrategy.Hash` needs `PIIMaskingOptions.HashKey`** (a secret of at least 16 bytes) and writes 128 bits of HMAC-SHA256. It was the first 32 bits of a SHA-256 without a key, which can be undone for a phone or ID number by hashing every possible one. Without a key `PIIMasker` throws `ArgumentException`. Migration: set `HashKey`; hashes written before do not match the new ones, and should be treated as readable.
+
 ### Fixed
+- **Breaking (observed output): an order, lot or amount of 9, 11, 12 or 15 digits is no longer masked as a national ID because of its length.** Under the default options every 11- and 12-digit number and 89 % of 9-digit numbers were. A US SSN, My Number, CPF, Steuer-ID, Personalausweis, INSEE or DNI number whose check digit does not hold (an SSN has none) is now reported only in its written form (`234-56-7890`) or after a word that names it on the same line (`SSN 234567890`). About one bare 9- or 12-digit number in five still has the check digit of some country; set `LanguageCodes` to the countries you expect. Migration: a column of bare SSNs under a header line is no longer found - mask it by its name, or register a detector.
+- **Breaking (observed output): a Korean resident number issued since October 2020 is found with `MinConfidence` above 0.85.** Its last digits are random, so nine in ten failed the old checksum and scored 0.85. A number with the hyphen, after `주민등록번호` / `주민번호`, or with a birth date since then scores 0.95 or more.
+- **Breaking (observed output): `MaskingStrategy.Partial` hides a national ID whole**, except the birth date of a Korean number. It left the first six characters of every country's number: six of the nine digits of an SSN.
+- **Breaking (observed output): `Partial` hides a credential whole, and an e-mail address with a short name or domain is no longer returned as written** (`ab@cd.kr` is `a*@c*.kr`). `MaskCharacter` applies to every type.
 - **Breaking (observed output): a text the strategy returned as one chunk is split when it is larger than `MaxChunkSize`.** Balancing ran only on two or more chunks, so a list or a log without sentence ends came back whole, however long. `EnableChunkBalancing = false` keeps the strategy's own chunks.
 - **Breaking (observed output): an oversized chunk without sentence ends is split between lines, or between words, not inside a word.** A surrogate pair is never cut.
 - **Breaking (observed output): a chunk repeats about `OverlapSize` tokens of the one before it, not a whole code block, log or list.** The overlap went back to the start of a sentence, however far: a text without sentence ends came out twice. Past twice `OverlapSize` it now starts at a line, or at a word. An overlap no longer starts inside a fenced block that ends in it, so the text after a block is not read as code.
