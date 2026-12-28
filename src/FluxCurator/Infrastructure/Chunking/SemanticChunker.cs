@@ -32,10 +32,10 @@ public sealed class SemanticChunker : ChunkerBase
     protected override ChunkingStrategy GetChunkingStrategy() => ChunkingStrategy.Semantic;
 
     /// <inheritdoc/>
-    public override async Task<IReadOnlyList<DocumentChunk>> ChunkAsync(
+    protected override async Task<IReadOnlyList<DocumentChunk>> SplitAsync(
         string text,
         ChunkOptions options,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(text))
             return [];

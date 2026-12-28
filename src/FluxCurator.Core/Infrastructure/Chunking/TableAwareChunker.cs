@@ -87,6 +87,8 @@ public sealed partial class TableAwareChunker : IChunker
             chunks[i].TotalChunks = chunks.Count;
         }
 
+        // The inner chunker counted the lines of its own stretch of prose, and a table chunk has none yet.
+        ChunkLines.Locate(text, chunks);
         return chunks;
     }
 

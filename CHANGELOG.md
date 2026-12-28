@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Changed
+- **Breaking: a chunker derived from `ChunkerBase` overrides `SplitAsync`, not `ChunkAsync`.** `ChunkAsync` now adds the line numbers to what `SplitAsync` returns.
+  Migration: rename the override, make it `protected`, and drop the default value of its token.
+
+### Fixed
+- **Breaking (observed output): `Location.StartLine` and `EndLine` are lines of the source text.** They were counted in the chunk's own text, so chunks after the
+  first carried a line number unrelated to where they are, and table chunks and pieces split by balancing always said line 1. This holds for every strategy.
+- **Breaking (observed output): `Location.StartPosition` and `EndPosition` are where the chunk's text is.** A trimmed chunk no longer counts the whitespace around it.
+  In a section that `Hierarchical` splits, chunks after the first were off by the blank lines under the header (by the whole header with `PreserveSectionHeaders = false`);
+  a piece that balancing splits from a chunk with an overlap was off by the length of the overlap.
+- **Breaking (observed output): balancing joins small chunks with what stands between them in the text**: a space, a line break or a blank line. It always wrote a
+  blank line, also in the middle of a sentence. The overlap of a joined chunk no longer stands in the text twice, the location covers every joined chunk and not only
+  the first, and a small chunk is not joined with the one before it when the two are larger than `MaxChunkSize`.
+- `Metadata.OverlapFromPrevious` is the text the chunk begins with. It could carry whitespace at its start that the trimmed content does not have, and a piece split by
+  balancing lost it.
+
 ## [0.26.0] - 2026-12-28
 
 ### Fixed

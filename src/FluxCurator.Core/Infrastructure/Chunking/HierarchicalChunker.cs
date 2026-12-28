@@ -38,10 +38,10 @@ public sealed partial class HierarchicalChunker : ChunkerBase
     protected override ChunkingStrategy GetChunkingStrategy() => ChunkingStrategy.Hierarchical;
 
     /// <inheritdoc/>
-    public override Task<IReadOnlyList<DocumentChunk>> ChunkAsync(
+    protected override Task<IReadOnlyList<DocumentChunk>> SplitAsync(
         string text,
         ChunkOptions options,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(text))
             return Task.FromResult<IReadOnlyList<DocumentChunk>>([]);
@@ -163,7 +163,7 @@ public sealed partial class HierarchicalChunker : ChunkerBase
                     Title = null,
                     Content = preContent,
                     Level = 0,
-                    StartPosition = 0,
+                    StartPosition = FirstText(text, 0, firstMatch.Index),
                     EndPosition = firstMatch.Index
                 });
             }
@@ -183,6 +183,7 @@ public sealed partial class HierarchicalChunker : ChunkerBase
                 : text.Length;
 
             var content = text[contentStart..contentEnd].Trim();
+            var bodyPosition = FirstText(text, contentStart, contentEnd);
 
             // The header enters the content here and nowhere else. It used to be prepended a
             // second time to the first chunk of a split section, so a section that exceeded
@@ -196,13 +197,24 @@ public sealed partial class HierarchicalChunker : ChunkerBase
                 Title = headerTitle,
                 Content = fullContent.Trim(),
                 Level = headerLevel,
-                StartPosition = match.Index,
+                StartPosition = preserveSectionHeaders || content.Length == 0 ? match.Index : bodyPosition,
                 EndPosition = contentEnd,
+                BodyOffset = preserveSectionHeaders ? match.Length + 1 : 0,
+                BodyPosition = bodyPosition,
                 HeaderLine = match.Value
             });
         }
 
         return sections;
+    }
+
+    /// <summary>The first position from <paramref name="start"/> that is not whitespace, or <paramref name="end"/>.</summary>
+    private static int FirstText(string text, int start, int end)
+    {
+        while (start < end && char.IsWhiteSpace(text[start]))
+            start++;
+
+        return start;
     }
 
     /// <summary>
@@ -293,7 +305,7 @@ public sealed partial class HierarchicalChunker : ChunkerBase
                         content: chunkContent,
                         index: startIndex + chunks.Count,
                         startPosition: currentStart,
-                        endPosition: section.StartPosition + prevBoundary,
+                        endPosition: section.PositionOf(prevBoundary),
                         profile: profile,
                         options: options,
                         level: section.Level,
@@ -312,7 +324,7 @@ public sealed partial class HierarchicalChunker : ChunkerBase
 
                 currentContent.Clear();
                 currentTokens = 0;
-                currentStart = section.StartPosition + prevBoundary;
+                currentStart = section.PositionOf(prevBoundary);
 
                 // Add overlap to new chunk
                 if (!string.IsNullOrEmpty(overlapContent))
@@ -497,6 +509,17 @@ public sealed partial class HierarchicalChunker : ChunkerBase
         public int Level { get; init; }
         public int StartPosition { get; init; }
         public int EndPosition { get; init; }
+
+        /// <summary>Where the text under the header starts in <see cref="Content"/>, which joins the two with one line break.</summary>
+        public int BodyOffset { get; init; }
+
+        /// <summary>Where the text under the header starts in the document.</summary>
+        public int? BodyPosition { get; init; }
+
+        /// <summary>The position in the document of an index into <see cref="Content"/>.</summary>
+        public int PositionOf(int index) => BodyPosition is { } body && index >= BodyOffset
+            ? body + index - BodyOffset
+            : StartPosition + index;
         public string? HeaderLine { get; init; }
     }
 }

@@ -22,7 +22,18 @@ public sealed class ChunkBalancer : IChunkBalancer
     public Task<IReadOnlyList<DocumentChunk>> BalanceAsync(
         IReadOnlyList<DocumentChunk> chunks,
         ChunkOptions options,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        BalanceAsync(null, chunks, options, cancellationToken);
+
+    /// <summary>
+    /// Balances chunks of <paramref name="text"/>. With the text the pieces of a split chunk are found in it; without it their
+    /// positions are counted in the chunk, whose line breaks and spaces can differ from those of the text.
+    /// </summary>
+    internal static Task<IReadOnlyList<DocumentChunk>> BalanceAsync(
+        string? text,
+        IReadOnlyList<DocumentChunk> chunks,
+        ChunkOptions options,
+        CancellationToken cancellationToken)
     {
         if (chunks.Count == 0)
             return Task.FromResult<IReadOnlyList<DocumentChunk>>([]);
@@ -30,12 +41,12 @@ public sealed class ChunkBalancer : IChunkBalancer
         cancellationToken.ThrowIfCancellationRequested();
 
         // Step 1: Merge undersized chunks
-        var merged = MergeUndersizedChunks(chunks, options);
+        var merged = MergeUndersizedChunks(text, chunks, options);
 
         cancellationToken.ThrowIfCancellationRequested();
 
         // Step 2: Split oversized chunks
-        var balanced = SplitOversizedChunks(merged, options);
+        var balanced = SplitOversizedChunks(text, merged, options);
 
         // Step 3: Reindex and update metadata
         var result = ReindexChunks(balanced);
@@ -89,6 +100,7 @@ public sealed class ChunkBalancer : IChunkBalancer
     }
 
     private static List<DocumentChunk> MergeUndersizedChunks(
+        string? text,
         IReadOnlyList<DocumentChunk> chunks,
         ChunkOptions options)
     {
@@ -99,6 +111,7 @@ public sealed class ChunkBalancer : IChunkBalancer
         var profile = GetLanguageProfile(chunks[0]);
         var buffer = new StringBuilder();
         DocumentChunk? bufferSource = null;
+        DocumentChunk? bufferLast = null;
         int bufferStartPos = 0;
 
         for (int i = 0; i < chunks.Count; i++)
@@ -111,15 +124,16 @@ public sealed class ChunkBalancer : IChunkBalancer
             {
                 if (buffer.Length > 0)
                 {
-                    buffer.AppendLine();
-                    buffer.AppendLine();
+                    buffer.Append(Separator(text, bufferLast!, chunk));
                 }
                 else
                 {
                     bufferSource = chunk;
                     bufferStartPos = chunk.Location.StartPosition;
                 }
-                buffer.Append(chunk.Content);
+
+                buffer.Append(ReferenceEquals(bufferSource, chunk) ? chunk.Content : WithoutOverlap(chunk));
+                bufferLast = chunk;
             }
             else
             {
@@ -129,12 +143,11 @@ public sealed class ChunkBalancer : IChunkBalancer
                     // Determine merge direction: merge with current chunk if combined size is acceptable
                     var bufferContent = buffer.ToString();
                     var bufferTokens = profile.EstimateTokenCount(bufferContent);
-                    var combinedTokens = bufferTokens + tokenCount;
+                    var mergedContent = bufferContent + Separator(text, bufferLast!, chunk) + WithoutOverlap(chunk);
 
-                    if (combinedTokens <= options.MaxChunkSize)
+                    if (Fits(mergedContent, options, profile))
                     {
                         // Merge buffer with current chunk
-                        var mergedContent = bufferContent + "\n\n" + chunk.Content;
                         var mergedChunk = CreateMergedChunk(
                             mergedContent,
                             bufferStartPos,
@@ -150,27 +163,25 @@ public sealed class ChunkBalancer : IChunkBalancer
                         if (bufferTokens >= options.MinChunkSize)
                         {
                             result.Add(CreateChunkFromBuffer(
-                                bufferContent, bufferStartPos, bufferSource!, profile));
+                                bufferContent, bufferStartPos, bufferSource!, bufferLast!, profile));
                         }
-                        else if (result.Count > 0)
+                        else if (result.Count > 0 && Fits(AfterPrevious(text, result[^1], bufferSource!, bufferContent), options, profile))
                         {
                             // Merge with previous chunk
                             var prev = result[^1];
-                            var mergedContent = prev.Content + "\n\n" + bufferContent;
-                            var mergedChunk = CreateMergedChunk(
-                                mergedContent,
+                            result[^1] = CreateMergedChunk(
+                                AfterPrevious(text, prev, bufferSource!, bufferContent),
                                 prev.Location.StartPosition,
-                                bufferSource!.Location.EndPosition,
+                                bufferLast!.Location.EndPosition,
                                 profile,
                                 prev,
-                                bufferSource!);
-                            result[^1] = mergedChunk;
+                                bufferLast!);
                         }
                         else
                         {
                             // No choice but to add undersized buffer
                             result.Add(CreateChunkFromBuffer(
-                                bufferContent, bufferStartPos, bufferSource!, profile));
+                                bufferContent, bufferStartPos, bufferSource!, bufferLast!, profile));
                         }
                         result.Add(chunk);
                     }
@@ -188,44 +199,70 @@ public sealed class ChunkBalancer : IChunkBalancer
         if (buffer.Length > 0)
         {
             var bufferContent = buffer.ToString();
-            var bufferTokens = profile.EstimateTokenCount(bufferContent);
 
             if (result.Count > 0)
             {
                 var prev = result[^1];
-                var prevTokens = prev.Metadata.EstimatedTokenCount;
+                var mergedContent = AfterPrevious(text, prev, bufferSource!, bufferContent);
 
-                if (prevTokens + bufferTokens <= options.MaxChunkSize)
+                if (Fits(mergedContent, options, profile))
                 {
                     // Merge with previous
-                    var mergedContent = prev.Content + "\n\n" + bufferContent;
                     var mergedChunk = CreateMergedChunk(
                         mergedContent,
                         prev.Location.StartPosition,
-                        bufferSource!.Location.EndPosition,
+                        bufferLast!.Location.EndPosition,
                         profile,
                         prev,
-                        bufferSource!);
+                        bufferLast!);
                     result[^1] = mergedChunk;
                 }
                 else
                 {
                     // Add as separate chunk (may still be undersized, final chunk exception)
                     result.Add(CreateChunkFromBuffer(
-                        bufferContent, bufferStartPos, bufferSource!, profile));
+                        bufferContent, bufferStartPos, bufferSource!, bufferLast!, profile));
                 }
             }
             else
             {
                 result.Add(CreateChunkFromBuffer(
-                    bufferContent, bufferStartPos, bufferSource!, profile));
+                    bufferContent, bufferStartPos, bufferSource!, bufferLast!, profile));
             }
         }
 
         return result;
     }
 
+    private static bool Fits(string content, ChunkOptions options, ILanguageProfile profile) =>
+        profile.EstimateTokenCount(content) <= options.MaxChunkSize;
+
+    // The overlap a chunk begins with is the end of the chunk before it: joined with that chunk, it would stand there twice.
+    private static string WithoutOverlap(DocumentChunk chunk) => WithoutOverlap(chunk, chunk.Content);
+
+    private static string WithoutOverlap(DocumentChunk chunk, string content) =>
+        chunk.Metadata.OverlapFromPrevious is { Length: > 0 } overlap && content.StartsWith(overlap, StringComparison.Ordinal)
+            ? content[overlap.Length..].TrimStart()
+            : content;
+
+    private static string AfterPrevious(string? text, DocumentChunk previous, DocumentChunk first, string content) =>
+        previous.Content + Separator(text, previous, first) + WithoutOverlap(first, content);
+
+    // What stands between two chunks in the text: a space inside a paragraph, a line break in a list. A paragraph break where
+    // the text is not at hand or something else stands there.
+    private static string Separator(string? text, DocumentChunk previous, DocumentChunk next)
+    {
+        var from = previous.Location.EndPosition;
+        var to = next.Location.StartPosition;
+        if (text is null || from < 0 || to > text.Length || from > to)
+            return "\n\n";
+
+        var between = text[from..to];
+        return string.IsNullOrWhiteSpace(between) ? between : "\n\n";
+    }
+
     private static List<DocumentChunk> SplitOversizedChunks(
+        string? text,
         List<DocumentChunk> chunks,
         ChunkOptions options)
     {
@@ -241,6 +278,8 @@ public sealed class ChunkBalancer : IChunkBalancer
 
             // Need to split this chunk
             var splitChunks = SplitChunk(chunk, options);
+            if (text is not null)
+                ChunkLines.LocatePieces(text, chunk, splitChunks);
             result.AddRange(splitChunks);
         }
 
@@ -469,6 +508,7 @@ public sealed class ChunkBalancer : IChunkBalancer
                 Strategy = first.Metadata.Strategy,
                 StartsAtSentenceBoundary = first.Metadata.StartsAtSentenceBoundary,
                 EndsAtSentenceBoundary = last.Metadata.EndsAtSentenceBoundary,
+                OverlapFromPrevious = first.Metadata.OverlapFromPrevious,
                 Custom = MergeCustomMetadata(first.Metadata.Custom, last.Metadata.Custom)
             }
         };
@@ -478,6 +518,7 @@ public sealed class ChunkBalancer : IChunkBalancer
         string content,
         int startPos,
         DocumentChunk source,
+        DocumentChunk last,
         ILanguageProfile profile)
     {
         return new DocumentChunk
@@ -486,9 +527,9 @@ public sealed class ChunkBalancer : IChunkBalancer
             Location = new ChunkLocation
             {
                 StartPosition = startPos,
-                EndPosition = source.Location.EndPosition,
+                EndPosition = last.Location.EndPosition,
                 StartLine = source.Location.StartLine,
-                EndLine = source.Location.EndLine,
+                EndLine = last.Location.EndLine,
                 SectionPath = source.Location.SectionPath
             },
             Metadata = new ChunkMetadata
@@ -497,7 +538,8 @@ public sealed class ChunkBalancer : IChunkBalancer
                 EstimatedTokenCount = profile.EstimateTokenCount(content),
                 Strategy = source.Metadata.Strategy,
                 StartsAtSentenceBoundary = source.Metadata.StartsAtSentenceBoundary,
-                EndsAtSentenceBoundary = source.Metadata.EndsAtSentenceBoundary,
+                EndsAtSentenceBoundary = last.Metadata.EndsAtSentenceBoundary,
+                OverlapFromPrevious = source.Metadata.OverlapFromPrevious,
                 Custom = source.Metadata.Custom
             }
         };
@@ -510,13 +552,37 @@ public sealed class ChunkBalancer : IChunkBalancer
         int relativeEnd,
         ILanguageProfile profile)
     {
+        // The content is trimmed, so the piece starts at its first character: a piece that is split again counts from there.
+        while (relativeStart < relativeEnd && char.IsWhiteSpace(source.Content[relativeStart]))
+            relativeStart++;
+
+        // The overlap a chunk begins with is the end of the chunk before it, and its positions start after it.
+        var overlap = source.Metadata.OverlapFromPrevious;
+        var overlapEnd = 0;
+        if (!string.IsNullOrEmpty(overlap) && source.Content.StartsWith(overlap, StringComparison.Ordinal))
+        {
+            overlapEnd = overlap.Length;
+            while (overlapEnd < source.Content.Length && char.IsWhiteSpace(source.Content[overlapEnd]))
+                overlapEnd++;
+            overlap = relativeStart < overlap.Length ? overlap[relativeStart..Math.Min(overlap.Length, relativeEnd)] : null;
+        }
+        else
+        {
+            overlap = null;
+        }
+
+        var ownStart = Math.Max(overlapEnd, relativeStart);
+        var ownEnd = Math.Max(ownStart, relativeEnd);
+        var startLine = source.Location.StartLine + source.Content.AsSpan(overlapEnd, ownStart - overlapEnd).Count('\n');
         return new DocumentChunk
         {
             Content = content,
             Location = new ChunkLocation
             {
-                StartPosition = source.Location.StartPosition + relativeStart,
-                EndPosition = source.Location.StartPosition + relativeEnd,
+                StartPosition = source.Location.StartPosition + ownStart - overlapEnd,
+                EndPosition = source.Location.StartPosition + ownEnd - overlapEnd,
+                StartLine = startLine,
+                EndLine = startLine + source.Content.AsSpan(ownStart, ownEnd - ownStart).TrimEnd().Count('\n'),
                 SectionPath = source.Location.SectionPath
             },
             Metadata = new ChunkMetadata
@@ -524,6 +590,7 @@ public sealed class ChunkBalancer : IChunkBalancer
                 LanguageCode = source.Metadata.LanguageCode,
                 EstimatedTokenCount = profile.EstimateTokenCount(content),
                 Strategy = source.Metadata.Strategy,
+                OverlapFromPrevious = overlap,
                 Custom = source.Metadata.Custom != null
                     ? new Dictionary<string, object>(source.Metadata.Custom)
                     : null

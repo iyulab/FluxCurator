@@ -21,10 +21,23 @@ public abstract class ChunkerBase : IChunker
     public virtual bool RequiresEmbedder => false;
 
     /// <inheritdoc/>
-    public abstract Task<IReadOnlyList<DocumentChunk>> ChunkAsync(
+    public async Task<IReadOnlyList<DocumentChunk>> ChunkAsync(
         string text,
         ChunkOptions options,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default)
+    {
+        var chunks = await SplitAsync(text, options, cancellationToken).ConfigureAwait(false);
+        ChunkLines.Locate(text, chunks);
+        return chunks;
+    }
+
+    /// <summary>
+    /// Cuts <paramref name="text"/> into chunks with their positions in it; <see cref="ChunkAsync"/> adds the line numbers.
+    /// </summary>
+    protected abstract Task<IReadOnlyList<DocumentChunk>> SplitAsync(
+        string text,
+        ChunkOptions options,
+        CancellationToken cancellationToken);
 
     /// <inheritdoc/>
     public abstract int EstimateChunkCount(string text, ChunkOptions options);
@@ -63,9 +76,7 @@ public abstract class ChunkerBase : IChunker
             Location = new ChunkLocation
             {
                 StartPosition = startPosition,
-                EndPosition = endPosition,
-                StartLine = CountLines(content, 0, startPosition),
-                EndLine = CountLines(content, 0, endPosition)
+                EndPosition = endPosition
             },
             Metadata = new ChunkMetadata
             {
@@ -74,8 +85,8 @@ public abstract class ChunkerBase : IChunker
                 Strategy = GetChunkingStrategy(),
                 StartsAtSentenceBoundary = startsAtBoundary,
                 EndsAtSentenceBoundary = endsAtBoundary,
-                // The overlap text itself: the break it carries to the next slice is not part of it.
-                OverlapFromPrevious = options.TrimWhitespace ? overlapContent?.TrimEnd() : overlapContent
+                // The overlap as the trimmed content begins with it: the whitespace around it is not part of it.
+                OverlapFromPrevious = options.TrimWhitespace ? overlapContent?.Trim() : overlapContent
             }
         };
 
@@ -91,26 +102,6 @@ public abstract class ChunkerBase : IChunker
     /// Gets the chunking strategy enum value for this chunker.
     /// </summary>
     protected abstract ChunkingStrategy GetChunkingStrategy();
-
-    /// <summary>
-    /// Counts line numbers up to a position in text.
-    /// </summary>
-    protected static int CountLines(string text, int start, int end)
-    {
-        if (string.IsNullOrEmpty(text) || end <= start)
-            return 1;
-
-        int lineCount = 1;
-        int maxPos = Math.Min(end, text.Length);
-
-        for (int i = start; i < maxPos; i++)
-        {
-            if (text[i] == '\n')
-                lineCount++;
-        }
-
-        return lineCount;
-    }
 
     /// <summary>
     /// Normalizes whitespace in text.

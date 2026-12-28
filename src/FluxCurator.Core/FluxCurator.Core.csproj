@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="FluxCurator" />
     <InternalsVisibleTo Include="FluxCurator.Tests" />
   </ItemGroup>
 

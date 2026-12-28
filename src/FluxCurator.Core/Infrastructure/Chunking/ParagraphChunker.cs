@@ -16,10 +16,10 @@ public sealed class ParagraphChunker : ChunkerBase
     protected override ChunkingStrategy GetChunkingStrategy() => ChunkingStrategy.Paragraph;
 
     /// <inheritdoc/>
-    public override Task<IReadOnlyList<DocumentChunk>> ChunkAsync(
+    protected override Task<IReadOnlyList<DocumentChunk>> SplitAsync(
         string text,
         ChunkOptions options,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(text))
             return Task.FromResult<IReadOnlyList<DocumentChunk>>([]);

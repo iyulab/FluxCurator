@@ -132,7 +132,7 @@ Each `DocumentChunk` carries:
 | Property | Meaning |
 |----------|---------|
 | `Location.StartPosition` / `EndPosition` | Character positions in the source text |
-| `Location.StartLine` / `EndLine` | Line numbers |
+| `Location.StartLine` / `EndLine` | Lines of the source text (1-based) that the first and the last character of the chunk are on |
 | `Location.StartPage` / `EndPage` | Page numbers, when the source had pages |
 | `Location.SectionPath` | Hierarchical section path (e.g., "Chapter 1 > Section 1.1") |
 

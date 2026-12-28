@@ -338,8 +338,9 @@ public sealed class Curator : IFluxCurator
         // Apply chunk balancing if enabled
         if (options.EnableChunkBalancing)
         {
-            chunks = await ChunkBalancer.Instance.BalanceAsync(chunks, options, cancellationToken)
+            chunks = await ChunkBalancer.BalanceAsync(text, chunks, options, cancellationToken)
                 .ConfigureAwait(false);
+            ChunkLines.Locate(text, chunks);
         }
 
         return chunks;
@@ -404,8 +405,9 @@ public sealed class Curator : IFluxCurator
         // Apply chunk balancing if enabled (requires buffering all chunks)
         if (options.EnableChunkBalancing)
         {
-            chunks = await ChunkBalancer.Instance.BalanceAsync(chunks, options, cancellationToken)
+            chunks = await ChunkBalancer.BalanceAsync(text, chunks, options, cancellationToken)
                 .ConfigureAwait(false);
+            ChunkLines.Locate(text, chunks);
         }
 
         // Yield chunks one by one for streaming support
