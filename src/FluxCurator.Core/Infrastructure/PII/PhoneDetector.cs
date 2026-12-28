@@ -18,12 +18,17 @@ public sealed partial class PhoneDetector : PIIDetectorBase
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 
+    // Mobile, area, internet telephony, toll-free and personal numbers.
+    private const string KoreanPrefix = @"0(?:1[016789]|[2-6][1-5]?|70|80|50\d)";
+
     private const string PatternText =
         NumberStart + @"(?:" +
             // Korean mobile: 010-1234-5678, 010.1234.5678, 01012345678
             @"01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}|" +
-            // Korean landline with a parenthesised area code: (02) 555-1234, (031) 123-4567
-            @"\(0[2-6][1-5]?\)\s?\d{3,4}[-.\s]?\d{4}|" +
+            // Korean number with its first part in parentheses: (02) 555-1234, (010) 1234-5678, (070) 1234-5678
+            @"\(" + KoreanPrefix + @"\)\s?\d{3,4}[-.\s]?\d{4}|" +
+            // ... or with the closing one alone, as Korean documents often write it: 02)555-1234, 031) 123-4567
+            KoreanPrefix + @"\)\s?\d{3,4}[-.\s]\d{4}|" +
             // Korean landline: 02-1234-5678, 031-123-4567
             @"0[2-6][1-5]?[-.\s]?\d{3,4}[-.\s]?\d{4}|" +
             // Korean service numbers: 1588-1234, 1544-1234. The four-digit service numbers

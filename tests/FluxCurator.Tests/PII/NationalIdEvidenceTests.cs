@@ -51,6 +51,24 @@ public class NationalIdEvidenceTests
     public void BusinessNumbers_StayInTheText(string text) => Assert.Equal(text, Mask(text));
 
     [Theory]
+    [InlineData("법인등록번호 131111-2553046")]
+    [InlineData("법인번호: 131111-2553046")]
+    [InlineData("| 법인등록번호 | 131111-2553046 |")]
+    [InlineData("\"corporate_registration_no\": \"131111-2553046\"")]
+    [InlineData("바코드 8801236608942")]
+    [InlineData("EAN-13 8801236608942")]
+    public void ANumberNamedAsAnotherThirteenDigitNumber_StaysInTheText(string text) => Assert.Equal(text, Mask(text));
+
+    [Theory]
+    [InlineData("131111-2553046")]
+    [InlineData("법인등록번호 없음, 주민등록번호 131111-2553046")]
+    [InlineData("법인등록번호 미기재 131111-2553046")]
+    [InlineData("바코드 8801236608 대표자 131111-2553046")]
+    [InlineData("Korean 131111-2553046")] // "ean" inside a word
+    public void AResidentNumber_IsMaskedWhenTheOtherNameIsNotItsOwn(string text) =>
+        Assert.Contains("[NATIONAL_ID]", Mask(text), StringComparison.Ordinal);
+
+    [Theory]
     [InlineData("SSN 234567890")]
     [InlineData("ssn=234567890")]
     [InlineData("\"userSsn\":\"234567890\"")]

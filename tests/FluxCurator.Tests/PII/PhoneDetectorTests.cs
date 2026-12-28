@@ -75,6 +75,33 @@ public class PhoneDetectorTests
 
     #endregion
 
+    #region Detect — Korean prefix in parentheses
+
+    [Theory]
+    [InlineData("(010) 1234-5678")]
+    [InlineData("(070) 1574-6657")]    // the rest alone has the shape of a service number
+    [InlineData("(080) 123-4567")]
+    [InlineData("02)529-3804")]
+    [InlineData("053)964-1542")]
+    [InlineData("062)1595-0143")]
+    [InlineData("031) 123-4567")]
+    [InlineData("010)1234-5678")]
+    public void Detect_KoreanPrefixInParentheses_IsTheWholeNumber(string phone)
+    {
+        var match = Assert.Single(_detector.Detect($"연락처: {phone}, 내선 3"));
+
+        Assert.Equal(phone, match.Value);
+        Assert.True(match.Confidence >= 0.9f);
+    }
+
+    [Theory]
+    [InlineData("02) 견적 38 건, 납품 1200 개")]
+    [InlineData("(02) 12345678901")]
+    [InlineData("A02)5678901")]
+    public void Detect_ANumberedLine_IsNotAPhone(string text) => Assert.Empty(_detector.Detect(text));
+
+    #endregion
+
     #region Detect — Korean Special
 
     [Theory]

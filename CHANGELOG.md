@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Fixed
+- **A Korean phone number with its first part in parentheses is masked whole: `(010) 1234-5678`, `(070) 1234-5678`, `02)123-4567`, `031) 123-4567`.**
+  Only `(02) 555-1234` and other area codes in both parentheses were found; the others were left in the text, or lost only their last eight digits.
+- **Breaking (observed output): a company's registration number (`법인등록번호 131111-2553046`) and a barcode (`바코드 8801236608942`) are no longer masked as a
+  resident number** when that name stands directly before them. Without the name the two cannot be told apart, and the number is still masked.
+
 ## [0.25.0] - 2026-12-27
 
 ### Added

@@ -102,15 +102,31 @@ public sealed partial class KoreaRRNDetector : NationalIdDetectorBase
 
     /// <inheritdoc/>
     // The birth date is evidence without a check digit; the hyphen or a word that names the number makes it certain.
+    // A word right before it that names another thirteen-digit number says that it is not one.
     protected override bool ValidateMatch(string text, int index, string value, out float confidence)
     {
         if (!ValidateMatch(value, out confidence))
             return false;
 
+        var start = Math.Max(0, index - 48);
+        if (OtherNumberName().IsMatch(text.AsSpan(start, index - start)))
+        {
+            confidence = 0.0f;
+            return false;
+        }
+
         if (confidence == WrongCheckDigit && (value[6] == '-' || IsNamedBefore(text, index)))
             confidence = 0.95f;
         return true;
     }
+
+    // A company's registration number has the same written form (110111-1234567) and the first six digits of one in five are a
+    // date; so are those of a Korean product barcode (880101...). Only a name that stands directly before the number counts.
+    [GeneratedRegex(
+        @"(?:법인\s?(?:등록)?\s?번호|(?<![a-z])(?:corporate|company)[ _]registration(?:[ _](?:number|no\.?))?|바코드|(?<![a-z])(?:barcode|gtin|ean)(?:-?13)?)" +
+        @"(?:은|는|이|가)?[\s:=#|""'(\[]{0,6}$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OtherNumberName();
 
     /// <summary>
     /// Whether the birth date is in or after October 2020, when the digits after the gender digit became random.

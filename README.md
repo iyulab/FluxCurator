@@ -322,7 +322,7 @@ add the identifiers a region's law singles out: for Korean (`ko`), `Passport` an
 | Type | Description | Validation |
 |------|-------------|------------|
 | `Email` | Email addresses, including non-ASCII local parts and domains (`홍길동@회사.kr`) | Local-part and TLD validation |
-| `Phone` | Korean mobile, landline (incl. `(02) 555-1234`), service (`1588-1234`) and non-geographic numbers (`070-1234-5678`, `080-123-4567`, `0505-123-4567`); US `(234) 567-8900` / `234-567-8900`; `+` international | Prefix and length validation |
+| `Phone` | Korean mobile, landline, service (`1588-1234`) and non-geographic numbers (`070-1234-5678`, `080-123-4567`, `0505-123-4567`), the first part also in parentheses (`(02) 555-1234`, `(010) 1234-5678`, `02)555-1234`); US `(234) 567-8900` / `234-567-8900`; `+` international | Prefix and length validation |
 | `CreditCard` | Credit card numbers | Luhn algorithm |
 | `IPAddress` | IPv4 and IPv6 addresses | Format validation |
 | `BankAccount` | An IBAN; a 10-16 digit account number (plain or `110-234-567890`) after an account word (`account`, `acct`, `계좌`, `이체`, …) on the same line | IBAN mod-97; context word for domestic numbers |
