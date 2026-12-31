@@ -70,7 +70,8 @@ public sealed partial class HierarchicalChunker : ChunkerBase
                 parentStack.Count > 0 ? parentStack.Peek() : null,
                 chunks.Count,
                 profile,
-                options);
+                options,
+                cancellationToken);
 
             foreach (var chunk in sectionChunks)
             {
@@ -225,7 +226,8 @@ public sealed partial class HierarchicalChunker : ChunkerBase
         DocumentChunk? parent,
         int startIndex,
         ILanguageProfile profile,
-        ChunkOptions options)
+        ChunkOptions options,
+        CancellationToken cancellationToken)
     {
         var chunks = new List<DocumentChunk>();
         var sectionTokens = profile.EstimateTokenCount(section.Content);
@@ -259,7 +261,8 @@ public sealed partial class HierarchicalChunker : ChunkerBase
                 startIndex,
                 profile,
                 options,
-                sectionPath);
+                sectionPath,
+                cancellationToken);
 
             chunks.AddRange(splitChunks);
         }
@@ -276,10 +279,11 @@ public sealed partial class HierarchicalChunker : ChunkerBase
         int startIndex,
         ILanguageProfile profile,
         ChunkOptions options,
-        string? sectionPath)
+        string? sectionPath,
+        CancellationToken cancellationToken)
     {
         var chunks = new List<DocumentChunk>();
-        var sentences = profile.FindSentenceBoundaries(section.Content);
+        var sentences = profile.FindSentenceBoundaries(section.Content, cancellationToken);
         var currentContent = new StringBuilder();
         var currentStart = section.StartPosition;
         var currentTokens = 0;
@@ -292,6 +296,8 @@ public sealed partial class HierarchicalChunker : ChunkerBase
         var prevBoundary = 0;
         foreach (var boundary in sentences)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             var sentence = section.Content[prevBoundary..boundary];
             var sentenceTokens = profile.EstimateTokenCount(sentence);
 

@@ -4,6 +4,21 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Changed
+- **Breaking: a profile derived from `LanguageProfileBase` overrides `FindSentenceBoundaries(text, cancellationToken)`.** The overload without a token calls it.
+  Migration: add the parameter to the override. `ILanguageProfile` has the new overload with a default, so a profile of your own that implements it compiles as before.
+
+### Fixed
+- **A long Korean text is chunked in seconds, not hours.** For every sentence end the quotes and parentheses were counted from the start of the text again:
+  a million characters took 42 seconds and 27 million would have taken hours; 27 million now take 7. The chunks are the same.
+- **The `Token` strategy, which `Auto` picks for a text without sentence ends or blank lines (records, logs), no longer goes over the whole text for every
+  chunk.** 27 million characters take 5 seconds; a million took more than four. The chunks are the same.
+- **A cancelled `ChunkAsync` ends within a fraction of a second on such texts**, in every strategy and in balancing; finding sentences and splitting a long
+  paragraph or section did not look at the token.
+- The `Token` strategy with `PreserveSentences = false` no longer runs forever on a word followed by a run without spaces longer than a chunk.
+
 ## [0.27.0] - 2026-12-29
 
 ### Changed

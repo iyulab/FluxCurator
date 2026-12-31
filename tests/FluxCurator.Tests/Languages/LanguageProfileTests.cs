@@ -31,7 +31,7 @@ public class LanguageProfileTests
     {
         var profile = new EnglishLanguageProfile();
 
-        var boundaries = profile.FindSentenceBoundaries("Hello world. Goodbye world.");
+        var boundaries = profile.FindSentenceBoundaries("Hello world. Goodbye world.", TestContext.Current.CancellationToken);
 
         // Should have at least 1 boundary
         Assert.True(boundaries.Count >= 1);
@@ -42,7 +42,7 @@ public class LanguageProfileTests
     {
         var profile = new EnglishLanguageProfile();
 
-        var boundaries = profile.FindSentenceBoundaries(null!);
+        var boundaries = profile.FindSentenceBoundaries(null!, TestContext.Current.CancellationToken);
 
         Assert.Empty(boundaries);
     }
@@ -52,7 +52,7 @@ public class LanguageProfileTests
     {
         var profile = new EnglishLanguageProfile();
 
-        var boundaries = profile.FindSentenceBoundaries("");
+        var boundaries = profile.FindSentenceBoundaries("", TestContext.Current.CancellationToken);
 
         Assert.Empty(boundaries);
     }
@@ -63,7 +63,7 @@ public class LanguageProfileTests
         var profile = new EnglishLanguageProfile();
         var text = "Just one sentence";
 
-        var boundaries = profile.FindSentenceBoundaries(text);
+        var boundaries = profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.Contains(text.Length, boundaries);
     }
@@ -206,7 +206,7 @@ public class LanguageProfileTests
         var profile = new KoreanLanguageProfile();
         var text = "안녕하십니까. 반갑습니다.";
 
-        var boundaries = profile.FindSentenceBoundaries(text);
+        var boundaries = profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 1);
     }
@@ -216,7 +216,7 @@ public class LanguageProfileTests
     {
         var profile = new KoreanLanguageProfile();
 
-        var boundaries = profile.FindSentenceBoundaries(null!);
+        var boundaries = profile.FindSentenceBoundaries(null!, TestContext.Current.CancellationToken);
 
         Assert.Empty(boundaries);
     }
@@ -226,7 +226,7 @@ public class LanguageProfileTests
     {
         var profile = new KoreanLanguageProfile();
 
-        var boundaries = profile.FindSentenceBoundaries("");
+        var boundaries = profile.FindSentenceBoundaries("", TestContext.Current.CancellationToken);
 
         Assert.Empty(boundaries);
     }

@@ -73,20 +73,23 @@ public sealed partial class KoreanLanguageProfile : LanguageProfileBase
     public override IReadOnlySet<string> Abbreviations => KoreanAbbreviations;
 
     /// <inheritdoc/>
-    public override IReadOnlyList<int> FindSentenceBoundaries(string text)
+    public override IReadOnlyList<int> FindSentenceBoundaries(string text, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(text))
             return [];
 
         var boundaries = new List<int>();
         var matches = SentenceEndRegex.Matches(text);
+        var enclosing = new QuotesAndParentheses(text);
 
         foreach (Match match in matches)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             var endPos = match.Index + match.Length;
 
             // Skip if inside parentheses or quotes
-            if (IsInsideQuotesOrParentheses(text, match.Index))
+            if (enclosing.Enclose(match.Index))
                 continue;
 
             // Skip if this is an abbreviation
@@ -132,34 +135,34 @@ public sealed partial class KoreanLanguageProfile : LanguageProfileBase
     }
 
     /// <summary>
-    /// Checks if the position is inside quotes or parentheses.
+    /// Says whether a position is inside quotes or parentheses. Asked for positions in ascending order, it reads the text once:
+    /// counting from the start of the text for every sentence end took hours on a text of tens of millions of characters.
     /// </summary>
-    private static bool IsInsideQuotesOrParentheses(string text, int position)
+    private sealed class QuotesAndParentheses(string text)
     {
-        int singleQuotes = 0;
-        int doubleQuotes = 0;
-        int koreanQuotes = 0;
-        int parentheses = 0;
+        private int _read;
+        private int _singleQuotes;
+        private int _doubleQuotes;
+        private int _koreanQuotes;
+        private int _parentheses;
 
-        for (int i = 0; i < position && i < text.Length; i++)
+        public bool Enclose(int position)
         {
-            switch (text[i])
+            for (; _read < position; _read++)
             {
-                case '\'': singleQuotes++; break;
-                case '"': doubleQuotes++; break;
-                case '「': koreanQuotes++; break;
-                case '」': koreanQuotes--; break;
-                case '『': koreanQuotes++; break;
-                case '』': koreanQuotes--; break;
-                case '(': parentheses++; break;
-                case ')': parentheses--; break;
+                switch (text[_read])
+                {
+                    case '\'': _singleQuotes++; break;
+                    case '"': _doubleQuotes++; break;
+                    case '「' or '『': _koreanQuotes++; break;
+                    case '」' or '』': _koreanQuotes--; break;
+                    case '(': _parentheses++; break;
+                    case ')': _parentheses--; break;
+                }
             }
-        }
 
-        return (singleQuotes % 2 == 1) ||
-               (doubleQuotes % 2 == 1) ||
-               (koreanQuotes > 0) ||
-               (parentheses > 0);
+            return _singleQuotes % 2 == 1 || _doubleQuotes % 2 == 1 || _koreanQuotes > 0 || _parentheses > 0;
+        }
     }
 
     [GeneratedRegex(@"^[\s]*(?:제\s*\d+\s*[장절조항편부]|\d+\s*[장절조항편부])[^\n]*", RegexOptions.Multiline)]

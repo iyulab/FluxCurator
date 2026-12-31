@@ -41,12 +41,12 @@ public sealed class ChunkBalancer : IChunkBalancer
         cancellationToken.ThrowIfCancellationRequested();
 
         // Step 1: Merge undersized chunks
-        var merged = MergeUndersizedChunks(text, chunks, options);
+        var merged = MergeUndersizedChunks(text, chunks, options, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
 
         // Step 2: Split oversized chunks
-        var balanced = SplitOversizedChunks(text, merged, options);
+        var balanced = SplitOversizedChunks(text, merged, options, cancellationToken);
 
         // Step 3: Reindex and update metadata
         var result = ReindexChunks(balanced);
@@ -102,7 +102,8 @@ public sealed class ChunkBalancer : IChunkBalancer
     private static List<DocumentChunk> MergeUndersizedChunks(
         string? text,
         IReadOnlyList<DocumentChunk> chunks,
-        ChunkOptions options)
+        ChunkOptions options,
+        CancellationToken cancellationToken)
     {
         if (chunks.Count <= 1)
             return chunks.ToList();
@@ -116,6 +117,8 @@ public sealed class ChunkBalancer : IChunkBalancer
 
         for (int i = 0; i < chunks.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             var chunk = chunks[i];
             var tokenCount = chunk.Metadata.EstimatedTokenCount;
 
@@ -264,12 +267,15 @@ public sealed class ChunkBalancer : IChunkBalancer
     private static List<DocumentChunk> SplitOversizedChunks(
         string? text,
         List<DocumentChunk> chunks,
-        ChunkOptions options)
+        ChunkOptions options,
+        CancellationToken cancellationToken)
     {
         var result = new List<DocumentChunk>();
 
         foreach (var chunk in chunks)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (chunk.Metadata.EstimatedTokenCount <= options.MaxChunkSize)
             {
                 result.Add(chunk);
@@ -277,7 +283,7 @@ public sealed class ChunkBalancer : IChunkBalancer
             }
 
             // Need to split this chunk
-            var splitChunks = SplitChunk(chunk, options);
+            var splitChunks = SplitChunk(chunk, options, cancellationToken);
             if (text is not null)
                 ChunkLines.LocatePieces(text, chunk, splitChunks);
             result.AddRange(splitChunks);
@@ -286,24 +292,26 @@ public sealed class ChunkBalancer : IChunkBalancer
         return result;
     }
 
-    private static List<DocumentChunk> SplitChunk(DocumentChunk chunk, ChunkOptions options)
+    private static List<DocumentChunk> SplitChunk(DocumentChunk chunk, ChunkOptions options, CancellationToken cancellationToken)
     {
         var profile = GetLanguageProfile(chunk);
         var content = chunk.Content;
+        var lines = new LineCounter(content);
         var result = new List<DocumentChunk>();
 
         // Try to split at natural boundaries
-        var splitPoints = FindSplitPoints(content, options, profile);
+        var splitPoints = FindSplitPoints(content, options, profile, cancellationToken);
 
         if (splitPoints.Count == 0)
         {
             // No good split points, use token-based splitting
-            return SplitByTokens(chunk, options, profile);
+            return SplitByTokens(chunk, options, profile, cancellationToken);
         }
 
         int startPos = 0;
         foreach (var splitPoint in splitPoints)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (splitPoint <= startPos)
                 continue;
 
@@ -316,13 +324,13 @@ public sealed class ChunkBalancer : IChunkBalancer
                 if (segmentTokens > options.MaxChunkSize)
                 {
                     var tempChunk = CreateSplitChunk(
-                        segmentContent, chunk, startPos, splitPoint, profile);
-                    result.AddRange(SplitByTokens(tempChunk, options, profile));
+                        segmentContent, chunk, startPos, splitPoint, profile, lines);
+                    result.AddRange(SplitByTokens(tempChunk, options, profile, cancellationToken));
                 }
                 else
                 {
                     result.Add(CreateSplitChunk(
-                        segmentContent, chunk, startPos, splitPoint, profile));
+                        segmentContent, chunk, startPos, splitPoint, profile, lines));
                 }
             }
 
@@ -339,13 +347,13 @@ public sealed class ChunkBalancer : IChunkBalancer
                 if (remainingTokens > options.MaxChunkSize)
                 {
                     var tempChunk = CreateSplitChunk(
-                        remaining, chunk, startPos, content.Length, profile);
-                    result.AddRange(SplitByTokens(tempChunk, options, profile));
+                        remaining, chunk, startPos, content.Length, profile, lines);
+                    result.AddRange(SplitByTokens(tempChunk, options, profile, cancellationToken));
                 }
                 else
                 {
                     result.Add(CreateSplitChunk(
-                        remaining, chunk, startPos, content.Length, profile));
+                        remaining, chunk, startPos, content.Length, profile, lines));
                 }
             }
         }
@@ -356,7 +364,8 @@ public sealed class ChunkBalancer : IChunkBalancer
     private static List<int> FindSplitPoints(
         string content,
         ChunkOptions options,
-        ILanguageProfile profile)
+        ILanguageProfile profile,
+        CancellationToken cancellationToken)
     {
         var splitPoints = new List<int>();
         var targetSize = options.TargetChunkSize;
@@ -371,7 +380,7 @@ public sealed class ChunkBalancer : IChunkBalancer
         // Priority 2: Sentence boundaries
         if (options.PreserveSentences && splitPoints.Count < 2)
         {
-            var sentences = profile.FindSentenceBoundaries(content);
+            var sentences = profile.FindSentenceBoundaries(content, cancellationToken);
             splitPoints.AddRange(sentences);
         }
 
@@ -385,6 +394,7 @@ public sealed class ChunkBalancer : IChunkBalancer
 
         foreach (var point in splitPoints)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (point <= lastPoint)
                 continue;
 
@@ -406,10 +416,12 @@ public sealed class ChunkBalancer : IChunkBalancer
     private static List<DocumentChunk> SplitByTokens(
         DocumentChunk chunk,
         ChunkOptions options,
-        ILanguageProfile profile)
+        ILanguageProfile profile,
+        CancellationToken cancellationToken)
     {
         var result = new List<DocumentChunk>();
         var content = chunk.Content;
+        var lines = new LineCounter(content);
         var targetSize = options.TargetChunkSize;
 
         // Estimate characters per token for this profile
@@ -420,6 +432,8 @@ public sealed class ChunkBalancer : IChunkBalancer
         int startPos = 0;
         while (startPos < content.Length)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             int endPos = Math.Min(startPos + targetChars, content.Length);
 
             // Near the target: the end of a sentence, else the end of a line, else the end of a word
@@ -439,7 +453,7 @@ public sealed class ChunkBalancer : IChunkBalancer
             if (!string.IsNullOrEmpty(segmentContent))
             {
                 result.Add(CreateSplitChunk(
-                    segmentContent, chunk, startPos, endPos, profile));
+                    segmentContent, chunk, startPos, endPos, profile, lines));
             }
 
             startPos = endPos;
@@ -550,7 +564,8 @@ public sealed class ChunkBalancer : IChunkBalancer
         DocumentChunk source,
         int relativeStart,
         int relativeEnd,
-        ILanguageProfile profile)
+        ILanguageProfile profile,
+        LineCounter lines)
     {
         // The content is trimmed, so the piece starts at its first character: a piece that is split again counts from there.
         while (relativeStart < relativeEnd && char.IsWhiteSpace(source.Content[relativeStart]))
@@ -573,7 +588,7 @@ public sealed class ChunkBalancer : IChunkBalancer
 
         var ownStart = Math.Max(overlapEnd, relativeStart);
         var ownEnd = Math.Max(ownStart, relativeEnd);
-        var startLine = source.Location.StartLine + source.Content.AsSpan(overlapEnd, ownStart - overlapEnd).Count('\n');
+        var startLine = source.Location.StartLine + lines.Between(overlapEnd, ownStart);
         return new DocumentChunk
         {
             Content = content,
@@ -596,6 +611,27 @@ public sealed class ChunkBalancer : IChunkBalancer
                     : null
             }
         };
+    }
+
+    /// <summary>
+    /// Counts line breaks up to positions that ascend, reading the text once: a chunk of a whole document is split into
+    /// thousands of pieces, and each of them asks for the lines before it.
+    /// </summary>
+    private sealed class LineCounter(string text)
+    {
+        private int _from = -1;
+        private int _to;
+        private int _count;
+
+        public int Between(int from, int to)
+        {
+            if (from != _from || to < _to)
+                (_from, _to, _count) = (from, from, 0);
+
+            _count += text.AsSpan(_to, to - _to).Count('\n');
+            _to = to;
+            return _count;
+        }
     }
 
     private static List<DocumentChunk> ReindexChunks(List<DocumentChunk> chunks)

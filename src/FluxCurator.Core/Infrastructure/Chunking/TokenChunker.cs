@@ -42,9 +42,10 @@ public sealed class TokenChunker : ChunkerBase
         }
 
         var chunks = new List<DocumentChunk>();
-        var sentenceBoundaries = options.PreserveSentences
-            ? profile.FindSentenceBoundaries(text)
+        List<int> sentenceBoundaries = options.PreserveSentences
+            ? [.. profile.FindSentenceBoundaries(text, cancellationToken)]
             : [];
+        var charsPerToken = (float)text.Length / totalTokens;
 
         int currentStart = 0;
         string? overlapContent = null;
@@ -59,7 +60,7 @@ public sealed class TokenChunker : ChunkerBase
                 currentStart,
                 options.TargetChunkSize,
                 options.MaxChunkSize,
-                profile,
+                charsPerToken,
                 sentenceBoundaries,
                 options.PreserveSentences);
 
@@ -74,9 +75,9 @@ public sealed class TokenChunker : ChunkerBase
 
             // Determine boundary alignment
             bool startsAtBoundary = currentStart == 0 ||
-                                    (sentenceBoundaries.Count > 0 && sentenceBoundaries.Contains(currentStart));
+                                    sentenceBoundaries.BinarySearch(currentStart) >= 0;
             bool endsAtBoundary = targetEnd == text.Length ||
-                                  (sentenceBoundaries.Count > 0 && sentenceBoundaries.Contains(targetEnd));
+                                  sentenceBoundaries.BinarySearch(targetEnd) >= 0;
 
             var chunk = CreateChunk(
                 content: chunkContent,
@@ -137,12 +138,11 @@ public sealed class TokenChunker : ChunkerBase
         int startPosition,
         int targetTokens,
         int maxTokens,
-        ILanguageProfile profile,
-        IReadOnlyList<int> sentenceBoundaries,
+        float charsPerToken,
+        List<int> sentenceBoundaries,
         bool preserveSentences)
     {
         // Calculate approximate character position for target tokens
-        var charsPerToken = (float)text.Length / profile.EstimateTokenCount(text);
         var targetCharPos = startPosition + (int)(targetTokens * charsPerToken);
         var maxCharPos = startPosition + (int)(maxTokens * charsPerToken);
 
@@ -161,11 +161,10 @@ public sealed class TokenChunker : ChunkerBase
             int bestBoundary = targetCharPos;
             int minDistance = int.MaxValue;
 
-            foreach (var boundary in sentenceBoundaries)
+            var first = sentenceBoundaries.BinarySearch(startPosition + 1);
+            for (var i = first < 0 ? ~first : first; i < sentenceBoundaries.Count; i++)
             {
-                if (boundary <= startPosition)
-                    continue;
-
+                var boundary = sentenceBoundaries[i];
                 if (boundary > maxCharPos)
                     break;
 
@@ -183,13 +182,13 @@ public sealed class TokenChunker : ChunkerBase
         }
 
         // Fall back to word boundary
-        return FindWordBoundary(text, targetCharPos, maxCharPos);
+        return FindWordBoundary(text, startPosition, targetCharPos, maxCharPos);
     }
 
     /// <summary>
     /// Finds the nearest word boundary.
     /// </summary>
-    private static int FindWordBoundary(string text, int targetPos, int maxPos)
+    private static int FindWordBoundary(string text, int startPosition, int targetPos, int maxPos)
     {
         // Look forward for a space
         for (int i = targetPos; i < maxPos && i < text.Length; i++)
@@ -198,8 +197,8 @@ public sealed class TokenChunker : ChunkerBase
                 return i;
         }
 
-        // Look backward for a space
-        for (int i = targetPos; i > 0; i--)
+        // Look backward for a space, inside this chunk: one before it would end the chunk where it starts, over and over
+        for (int i = targetPos; i > startPosition; i--)
         {
             if (char.IsWhiteSpace(text[i]))
                 return i + 1;

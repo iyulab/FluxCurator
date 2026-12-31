@@ -25,7 +25,7 @@ public sealed class SentenceChunker : ChunkerBase
             return Task.FromResult<IReadOnlyList<DocumentChunk>>([]);
 
         var profile = GetLanguageProfile(text, options);
-        var sentenceBoundaries = profile.FindSentenceBoundaries(text);
+        var sentenceBoundaries = profile.FindSentenceBoundaries(text, cancellationToken);
         var chunks = new List<DocumentChunk>();
 
         int currentStart = 0;

@@ -43,7 +43,7 @@ public sealed class SemanticChunker : ChunkerBase
         var profile = GetLanguageProfile(text, options);
 
         // Step 1: Split text into sentences
-        var sentenceBoundaries = profile.FindSentenceBoundaries(text);
+        var sentenceBoundaries = profile.FindSentenceBoundaries(text, cancellationToken);
         var sentences = ExtractSentences(text, sentenceBoundaries);
 
         if (sentences.Count <= 1)

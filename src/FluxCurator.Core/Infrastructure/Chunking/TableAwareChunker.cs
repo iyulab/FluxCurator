@@ -188,13 +188,13 @@ public sealed partial class TableAwareChunker : IChunker
         if (maxLines <= 0 || tableStart <= 0)
             return null;
 
-        var above = text[..tableStart].Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
-        var caption = FindCaption(above);
+        var caption = FindCaption(text, tableStart);
         var picked = new List<string>();
         var slots = caption is null ? maxLines : maxLines - 1;
-        for (var i = above.Length - 1; i >= 0 && picked.Count < slots; i--)
+        foreach (var line in LinesAbove(text, tableStart))
         {
-            var line = above[i].Trim();
+            if (picked.Count >= slots)
+                break;
             if (line.Length == 0 || IsNote(line))
                 continue;
             if (line == caption)
@@ -211,9 +211,8 @@ public sealed partial class TableAwareChunker : IChunker
         if (picked.Count > 0)
             return string.Join("\n", picked);
 
-        for (var i = above.Length - 1; i >= 0; i--)
+        foreach (var line in LinesAbove(text, tableStart))
         {
-            var line = above[i].Trim();
             if (line.StartsWith('#') && line.TrimStart('#').StartsWith(' ') && line.Length <= MaxContextLineLength * 2)
                 return line;
         }
@@ -221,16 +220,28 @@ public sealed partial class TableAwareChunker : IChunker
         return null;
     }
 
+    // The trimmed lines above a position, the nearest first, read only as far as they are asked for.
+    private static IEnumerable<string> LinesAbove(string text, int position)
+    {
+        for (var end = position; end >= 0;)
+        {
+            var lineBreak = end == 0 ? -1 : text.LastIndexOf('\n', end - 1);
+            yield return text[(lineBreak + 1)..end].Replace("\r", string.Empty, StringComparison.Ordinal).Trim();
+            end = lineBreak;
+        }
+    }
+
     /// <summary>
     /// The nearest caption-shaped line within <see cref="CaptionWindow"/> non-blank lines above a table, stopping at a
     /// table row (that caption would belong to the table above).
     /// </summary>
-    private static string? FindCaption(string[] above)
+    private static string? FindCaption(string text, int tableStart)
     {
         var seen = 0;
-        for (var i = above.Length - 1; i >= 0 && seen < CaptionWindow; i--)
+        foreach (var line in LinesAbove(text, tableStart))
         {
-            var line = above[i].Trim();
+            if (seen >= CaptionWindow)
+                break;
             if (line.Length == 0)
                 continue;
             if (line.Count(c => c == '|') >= 2)

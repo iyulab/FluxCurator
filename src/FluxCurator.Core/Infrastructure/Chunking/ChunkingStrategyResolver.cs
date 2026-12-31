@@ -35,16 +35,22 @@ public static class ChunkingStrategyResolver
             return ChunkingStrategy.Sentence;
 
         // Check paragraph structure
-        var paragraphs = profile.FindParagraphBoundaries(text);
-        if (paragraphs.Count > 3)
+        if (HasMoreThan(3, text, profile.FindParagraphBoundaries))
             return ChunkingStrategy.Paragraph;
 
         // Check sentence structure
-        var sentences = profile.FindSentenceBoundaries(text);
-        if (sentences.Count > 5)
+        if (HasMoreThan(5, text, profile.FindSentenceBoundaries))
             return ChunkingStrategy.Sentence;
 
         // Default to token chunking for unstructured text
         return ChunkingStrategy.Token;
+    }
+
+    // A few boundaries decide, and a long text usually has them at its start. The end of the part that is read counts as a
+    // boundary of its own, so the part must have one more.
+    private static bool HasMoreThan(int count, string text, Func<string, IReadOnlyList<int>> boundaries)
+    {
+        const int Start = 20_000;
+        return (text.Length > Start * 2 && boundaries(text[..Start]).Count > count + 1) || boundaries(text).Count > count;
     }
 }

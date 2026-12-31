@@ -62,7 +62,8 @@ public sealed class ParagraphChunker : ChunkerBase
                     currentStart,
                     profile,
                     options,
-                    ref overlapContent);
+                    ref overlapContent,
+                    cancellationToken);
                 chunks.AddRange(sentenceChunks);
                 chunkDocStart = boundary;
             }
@@ -183,10 +184,11 @@ public sealed class ParagraphChunker : ChunkerBase
         int paragraphStart,
         ILanguageProfile profile,
         ChunkOptions options,
-        ref string? overlapContent)
+        ref string? overlapContent,
+        CancellationToken cancellationToken)
     {
         var chunks = new List<DocumentChunk>();
-        var sentenceBoundaries = profile.FindSentenceBoundaries(paragraph);
+        var sentenceBoundaries = profile.FindSentenceBoundaries(paragraph, cancellationToken);
 
         int currentStart = 0;
         // Paragraph-relative offset where the current chunk's own (non-overlap) content
@@ -205,6 +207,8 @@ public sealed class ParagraphChunker : ChunkerBase
 
         foreach (var boundary in sentenceBoundaries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             var sentence = paragraph[currentStart..boundary];
             var sentenceTokens = profile.EstimateTokenCount(sentence);
 

@@ -40,7 +40,10 @@ public abstract partial class LanguageProfileBase : ILanguageProfile
         _sectionMarkerRegex ??= new Regex(SectionMarkerPattern, RegexOptions.Compiled | RegexOptions.Multiline);
 
     /// <inheritdoc/>
-    public virtual IReadOnlyList<int> FindSentenceBoundaries(string text)
+    public IReadOnlyList<int> FindSentenceBoundaries(string text) => FindSentenceBoundaries(text, CancellationToken.None);
+
+    /// <inheritdoc/>
+    public virtual IReadOnlyList<int> FindSentenceBoundaries(string text, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(text))
             return [];
@@ -50,6 +53,8 @@ public abstract partial class LanguageProfileBase : ILanguageProfile
 
         foreach (Match match in matches)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             var endPos = match.Index + match.Length;
 
             // Skip if this looks like an abbreviation

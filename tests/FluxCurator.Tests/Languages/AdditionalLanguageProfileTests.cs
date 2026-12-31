@@ -99,7 +99,7 @@ public class AdditionalLanguageProfilePropertyTests
     {
         var profile = (LanguageProfileBase)Activator.CreateInstance(profileType)!;
 
-        Assert.Empty(profile.FindSentenceBoundaries(null!));
+        Assert.Empty(profile.FindSentenceBoundaries(null!, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public class AdditionalLanguageProfilePropertyTests
     {
         var profile = (LanguageProfileBase)Activator.CreateInstance(profileType)!;
 
-        Assert.Empty(profile.FindSentenceBoundaries(""));
+        Assert.Empty(profile.FindSentenceBoundaries("", TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -214,7 +214,7 @@ public class AdditionalLanguageProfilePropertyTests
         var profile = (LanguageProfileBase)Activator.CreateInstance(profileType)!;
         var text = "No sentence ending punctuation here";
 
-        var boundaries = profile.FindSentenceBoundaries(text);
+        var boundaries = profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.Contains(text.Length, boundaries);
     }
@@ -277,7 +277,7 @@ public class ChineseLanguageProfileTests
     {
         var text = "你好世界。欢迎来到这里！这是一个测试？";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         // Should detect 。！？ as sentence endings
         Assert.True(boundaries.Count >= 2);
@@ -288,7 +288,7 @@ public class ChineseLanguageProfileTests
     {
         var text = "第一部分；第二部分。";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 1);
     }
@@ -357,7 +357,7 @@ public class JapaneseLanguageProfileTests
     {
         var text = "こんにちは。お元気ですか？はい、元気です！";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -367,7 +367,7 @@ public class JapaneseLanguageProfileTests
     {
         var text = "これはテストです。次の文もテストです。";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 1);
     }
@@ -425,7 +425,7 @@ public class SpanishLanguageProfileTests
     {
         var text = "Hola mundo. Bienvenido aquí. Esto es una prueba.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -435,7 +435,7 @@ public class SpanishLanguageProfileTests
     {
         var text = "¿Cómo estás? ¡Muy bien! Gracias.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -501,7 +501,7 @@ public class FrenchLanguageProfileTests
     {
         var text = "Bonjour le monde. Bienvenue ici. Ceci est un test.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -511,7 +511,7 @@ public class FrenchLanguageProfileTests
     {
         var text = "Comment allez-vous ? Très bien ! Merci.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -577,7 +577,7 @@ public class GermanLanguageProfileTests
     {
         var text = "Hallo Welt. Willkommen hier. Dies ist ein Test.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -587,7 +587,7 @@ public class GermanLanguageProfileTests
     {
         var text = "Wie geht es Ihnen? Sehr gut! Danke.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -662,7 +662,7 @@ public class ArabicLanguageProfileTests
     {
         var text = "مرحبا بالعالم. أهلا وسهلا. هذا اختبار.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -672,7 +672,7 @@ public class ArabicLanguageProfileTests
     {
         var text = "كيف حالك؟ أنا بخير.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 1);
     }
@@ -719,7 +719,7 @@ public class HindiLanguageProfileTests
         // Devanagari Danda (।)
         var text = "नमस्ते दुनिया। स्वागत है। यह एक परीक्षा है।";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -730,7 +730,7 @@ public class HindiLanguageProfileTests
         // Using the Devanagari danda (।) — Hindi purna viram
         var text = "यह पहला वाक्य है। यह दूसरा है।";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 1);
     }
@@ -740,7 +740,7 @@ public class HindiLanguageProfileTests
     {
         var text = "Hindi with Latin punctuation. Second sentence.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 1);
     }
@@ -784,7 +784,7 @@ public class PortugueseLanguageProfileTests
     {
         var text = "Olá mundo. Bem-vindo aqui. Isso é um teste.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -794,7 +794,7 @@ public class PortugueseLanguageProfileTests
     {
         var text = "Como vai você? Muito bem! Obrigado.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -861,7 +861,7 @@ public class VietnameseLanguageProfileTests
     {
         var text = "Xin chào thế giới. Chào mừng bạn. Đây là bài kiểm tra.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -871,7 +871,7 @@ public class VietnameseLanguageProfileTests
     {
         var text = "Bạn khỏe không? Rất tốt! Cảm ơn.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -943,7 +943,7 @@ public class ThaiLanguageProfileTests
     {
         var text = "สวัสดีครับ. ยินดีต้อนรับ. นี่คือการทดสอบ.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -1007,7 +1007,7 @@ public class RussianLanguageProfileTests
     {
         var text = "Привет мир. Добро пожаловать. Это тест.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }
@@ -1017,7 +1017,7 @@ public class RussianLanguageProfileTests
     {
         var text = "Как дела? Хорошо! Спасибо.";
 
-        var boundaries = _profile.FindSentenceBoundaries(text);
+        var boundaries = _profile.FindSentenceBoundaries(text, TestContext.Current.CancellationToken);
 
         Assert.True(boundaries.Count >= 2);
     }

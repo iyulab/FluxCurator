@@ -18,6 +18,15 @@ public interface ILanguageProfile : Flux.Abstractions.ILanguageProfile
     IReadOnlySet<string> Abbreviations { get; }
 
     /// <summary>
+    /// Finds sentence boundaries like the overload without a token, and stops when <paramref name="cancellationToken"/> is
+    /// cancelled. A profile that does not implement it finishes the text first.
+    /// </summary>
+    /// <param name="text">The text to analyze.</param>
+    /// <param name="cancellationToken">Looked at while the text is read.</param>
+    /// <returns>A list of indices where sentences end.</returns>
+    IReadOnlyList<int> FindSentenceBoundaries(string text, CancellationToken cancellationToken) => FindSentenceBoundaries(text);
+
+    /// <summary>
     /// Finds paragraph boundaries in the given text.
     /// </summary>
     /// <param name="text">The text to analyze.</param>
