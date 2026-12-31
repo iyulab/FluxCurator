@@ -158,7 +158,7 @@ public sealed class TokenChunker : ChunkerBase
         if (preserveSentences && sentenceBoundaries.Count > 0)
         {
             // Find the closest sentence boundary near target position
-            int bestBoundary = targetCharPos;
+            int bestBoundary = -1;
             int minDistance = int.MaxValue;
 
             var first = sentenceBoundaries.BinarySearch(startPosition + 1);
@@ -176,12 +176,11 @@ public sealed class TokenChunker : ChunkerBase
                 }
             }
 
-            // Use boundary if found within reasonable range
-            if (bestBoundary > startPosition && bestBoundary <= maxCharPos)
+            if (bestBoundary > startPosition)
                 return bestBoundary;
         }
 
-        // Fall back to word boundary
+        // No sentence ends within reach: end at a word
         return FindWordBoundary(text, startPosition, targetCharPos, maxCharPos);
     }
 

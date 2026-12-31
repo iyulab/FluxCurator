@@ -57,8 +57,8 @@ public abstract partial class LanguageProfileBase : ILanguageProfile
 
             var endPos = match.Index + match.Length;
 
-            // Skip if this looks like an abbreviation
-            if (IsAbbreviationEnding(text, match.Index))
+            // Skip if this looks like an abbreviation, or numbers the line
+            if (IsAbbreviationEnding(text, match.Index) || IsListNumber(text, match.Index))
                 continue;
 
             boundaries.Add(endPos);
@@ -151,6 +151,38 @@ public abstract partial class LanguageProfileBase : ILanguageProfile
         }
 
         return Abbreviations.Contains(word.Trim());
+    }
+
+    /// <summary>
+    /// Whether the period at the position numbers an item (<c>1. </c>, <c>a. </c>, <c>가. </c> at the start of a line with text after
+    /// it) and so ends no sentence: cut there, a chunk ends with the bare number and the next one starts without it.
+    /// </summary>
+    private protected static bool IsListNumber(string text, int position)
+    {
+        if (text[position] != '.')
+            return false;
+
+        var start = position;
+        while (start > 0 && position - start < 3 && char.IsAsciiDigit(text[start - 1]))
+            start--;
+        if (start == position && start > 0 && (char.IsAsciiLetter(text[start - 1]) || "가나다라마바사아자차카타파하".Contains(text[start - 1], StringComparison.Ordinal)))
+            start--;
+        if (start == position)
+            return false;
+
+        for (var i = start - 1; i >= 0 && text[i] != '\n'; i--)
+        {
+            if (!char.IsWhiteSpace(text[i]))
+                return false;
+        }
+
+        for (var i = position + 1; i < text.Length && text[i] != '\n'; i++)
+        {
+            if (!char.IsWhiteSpace(text[i]))
+                return true;
+        }
+
+        return false;
     }
 
     [GeneratedRegex(@"\n\s*\n")]

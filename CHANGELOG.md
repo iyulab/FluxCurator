@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Fixed
+- **Breaking by observation: chunks are cut at better places, so a text gives other chunks than before.** Migration: index documents again to get them;
+  nothing else changes.
+  - The number of a list item (`1. `, `a. `, `가. `) no longer ends a sentence. A chunk could end with the bare number and the next one start without it:
+    one in ten chunks of numbered Korean prose did.
+  - In a Korean text a quote or parenthesis without its partner no longer hides every sentence end after it. It counts only when its partner follows in
+    the same paragraph within 1,000 characters; `'26` and `5"` are no quotes.
+  - The `Token` strategy ends a chunk at a word where no sentence ends near the target. With the default `PreserveSentences` it cut inside the word.
+  - Splitting a chunk that is too long gives pieces of about `TargetChunkSize`; they came out smaller, because a growing piece was counted again and again.
+
 ## [0.28.0] - 2027-01-01
 
 ### Changed

@@ -93,7 +93,7 @@ public sealed partial class KoreanLanguageProfile : LanguageProfileBase
                 continue;
 
             // Skip if this is an abbreviation
-            if (IsAbbreviationEnding(text, match.Index))
+            if (IsAbbreviationEnding(text, match.Index) || IsListNumber(text, match.Index))
                 continue;
 
             boundaries.Add(endPos);
@@ -138,30 +138,97 @@ public sealed partial class KoreanLanguageProfile : LanguageProfileBase
     /// Says whether a position is inside quotes or parentheses. Asked for positions in ascending order, it reads the text once:
     /// counting from the start of the text for every sentence end took hours on a text of tens of millions of characters.
     /// </summary>
+    /// <remarks>
+    /// A mark encloses text only when its partner follows in the same paragraph and near: an inch or year mark (<c>5"</c>,
+    /// <c>'26</c>), an enumerator (<c>1)</c>) or a parenthesis nobody closed does not swallow the sentence ends after it.
+    /// </remarks>
     private sealed class QuotesAndParentheses(string text)
     {
+        // How far the partner may be. Quoted speech longer than this is worth splitting at its sentences.
+        private const int Reach = 1000;
+
         private int _read;
-        private int _singleQuotes;
-        private int _doubleQuotes;
-        private int _koreanQuotes;
-        private int _parentheses;
+        private int _enclosedUntil = -1;
 
         public bool Enclose(int position)
         {
-            for (; _read < position; _read++)
+            while (_read < position)
             {
-                switch (text[_read])
+                var close = FindClose(_read);
+                if (close < 0)
                 {
-                    case '\'': _singleQuotes++; break;
-                    case '"': _doubleQuotes++; break;
-                    case '「' or '『': _koreanQuotes++; break;
-                    case '」' or '』': _koreanQuotes--; break;
-                    case '(': _parentheses++; break;
-                    case ')': _parentheses--; break;
+                    _read++;
+                    continue;
+                }
+
+                _enclosedUntil = close;
+                _read = close + 1;
+            }
+
+            return position <= _enclosedUntil;
+        }
+
+        /// <summary>The position of the mark that closes the one at <paramref name="open"/>, or -1 when nothing opens there.</summary>
+        private int FindClose(int open)
+        {
+            var mark = text[open];
+            switch (mark)
+            {
+                case '\'' or '"':
+                    // After a letter or digit it closes, or is an apostrophe or an inch mark; before a digit ' marks a year.
+                    if (open > 0 && char.IsLetterOrDigit(text[open - 1]))
+                        return -1;
+                    if (mark == '\'' && open + 1 < text.Length && char.IsAsciiDigit(text[open + 1]))
+                        return -1;
+                    return FindPartner(open, mark, mark);
+                case '「':
+                    return FindPartner(open, mark, '」');
+                case '『':
+                    return FindPartner(open, mark, '』');
+                case '(':
+                    return FindPartner(open, mark, ')');
+                default:
+                    return -1;
+            }
+        }
+
+        private int FindPartner(int open, char opening, char closing)
+        {
+            var depth = 0;
+            var end = Math.Min(text.Length, open + 1 + Reach);
+            for (var i = open + 1; i < end; i++)
+            {
+                var c = text[i];
+                if (c == closing)
+                {
+                    if (depth == 0)
+                        return i;
+                    depth--;
+                }
+                else if (c == opening)
+                {
+                    depth++;
+                }
+                else if (c == '\n' && IsBlankLineAfter(i))
+                {
+                    return -1;
                 }
             }
 
-            return _singleQuotes % 2 == 1 || _doubleQuotes % 2 == 1 || _koreanQuotes > 0 || _parentheses > 0;
+            return -1;
+        }
+
+        private bool IsBlankLineAfter(int newline)
+        {
+            for (var i = newline + 1; i < text.Length; i++)
+            {
+                if (text[i] == '\n')
+                    return true;
+                if (!char.IsWhiteSpace(text[i]))
+                    return false;
+            }
+
+            return false;
         }
     }
 

@@ -390,7 +390,8 @@ public sealed class ChunkBalancer : IChunkBalancer
         // Select split points that create chunks close to target size
         var optimizedPoints = new List<int>();
         int lastPoint = 0;
-        int accumulatedTokens = 0;
+        int previousPoint = 0;
+        int previousTokens = 0;
 
         foreach (var point in splitPoints)
         {
@@ -398,16 +399,25 @@ public sealed class ChunkBalancer : IChunkBalancer
             if (point <= lastPoint)
                 continue;
 
-            var segment = content[lastPoint..point];
-            var segmentTokens = profile.EstimateTokenCount(segment);
-            accumulatedTokens += segmentTokens;
+            var segmentTokens = profile.EstimateTokenCount(content[lastPoint..point]);
 
-            if (accumulatedTokens >= targetSize)
+            // This part would take the segment over the limit: end the segment before it, unless that leaves a scrap (a heading
+            // without its text, the overlap alone)
+            if (segmentTokens > options.MaxChunkSize && previousPoint > lastPoint && previousTokens >= targetSize / 2)
+            {
+                optimizedPoints.Add(previousPoint);
+                lastPoint = previousPoint;
+                segmentTokens = profile.EstimateTokenCount(content[lastPoint..point]);
+            }
+
+            if (segmentTokens >= targetSize)
             {
                 optimizedPoints.Add(point);
-                accumulatedTokens = 0;
                 lastPoint = point;
             }
+
+            previousPoint = point;
+            previousTokens = segmentTokens;
         }
 
         return optimizedPoints;
