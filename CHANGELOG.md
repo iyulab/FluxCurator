@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.28.0] - 2027-01-01
 
 ### Changed
 - **Breaking: a profile derived from `LanguageProfileBase` overrides `FindSentenceBoundaries(text, cancellationToken)`.** The overload without a token calls it.
