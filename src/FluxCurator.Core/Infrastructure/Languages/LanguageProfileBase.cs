@@ -55,13 +55,9 @@ public abstract partial class LanguageProfileBase : ILanguageProfile
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var endPos = match.Index + match.Length;
-
-            // Skip if this looks like an abbreviation, or numbers the line
-            if (IsAbbreviationEnding(text, match.Index) || IsListNumber(text, match.Index))
-                continue;
-
-            boundaries.Add(endPos);
+            var endPos = SentenceEnd.Find(text, match.Index, match.Length, this);
+            if (endPos >= 0 && (boundaries.Count == 0 || endPos > boundaries[^1]))
+                boundaries.Add(endPos);
         }
 
         // Ensure we include the end of text if not already
@@ -134,30 +130,62 @@ public abstract partial class LanguageProfileBase : ILanguageProfile
     }
 
     /// <summary>
-    /// Checks if the period at the given position is likely an abbreviation ending.
+    /// Whether the period at the position belongs to one of the <see cref="Abbreviations"/>, which may be of several words (<c>et al.</c>).
     /// </summary>
     protected virtual bool IsAbbreviationEnding(string text, int position)
     {
         if (position < 1)
             return false;
 
-        // Look backwards for a potential abbreviation
-        var start = Math.Max(0, position - 10);
-        var word = text[start..(position + 1)];
-        var lastSpace = word.LastIndexOf(' ');
-        if (lastSpace >= 0)
+        // The word before the period, then that word and the one before it.
+        var start = position;
+        for (var words = 0; words < 2; words++)
         {
-            word = word[(lastSpace + 1)..];
+            while (words > 0 && start > 0 && text[start - 1] == ' ')
+                start--;
+
+            var wordStart = start;
+            while (wordStart > 0 && position - wordStart < 20 && !char.IsWhiteSpace(text[wordStart - 1]))
+                wordStart--;
+            if (wordStart == start)
+                return false;
+
+            start = wordStart;
+            var word = text[start..(position + 1)];
+            if (Abbreviations.Contains(word) || Abbreviations.Contains(word.TrimStart(SentenceEnd.Opening)))
+                return true;
         }
 
-        return Abbreviations.Contains(word.Trim());
+        return false;
     }
+
+    /// <summary>
+    /// Words that open a sentence and are no part of a name: before one of them an initial or one of the abbreviations
+    /// of <see cref="EndingAbbreviations"/> does end the sentence (<c>vitamin C. The</c>, <c>Acme Inc. However</c>).
+    /// </summary>
+    private protected virtual IReadOnlySet<string> SentenceOpeners => NoWords;
+
+    /// <summary>The <see cref="Abbreviations"/> that are often the last word of a sentence, as a title or "Fig." never is.</summary>
+    private protected virtual IReadOnlySet<string> EndingAbbreviations => NoWords;
+
+    /// <summary>Whether a number with a period is an ordinal in this language (German <c>am 3. Mai</c>).</summary>
+    private protected virtual bool HasOrdinalPeriod => false;
+
+    internal bool OpensSentence(string word) => SentenceOpeners.Contains(word);
+
+    internal bool MayEndSentence(string word) => EndingAbbreviations.Contains(word);
+
+    internal bool IsAbbreviation(string text, int position) => IsAbbreviationEnding(text, position);
+
+    internal bool IsOrdinalLanguage => HasOrdinalPeriod;
+
+    private static readonly HashSet<string> NoWords = [];
 
     /// <summary>
     /// Whether the period at the position numbers an item (<c>1. </c>, <c>a. </c>, <c>가. </c> at the start of a line with text after
     /// it) and so ends no sentence: cut there, a chunk ends with the bare number and the next one starts without it.
     /// </summary>
-    private protected static bool IsListNumber(string text, int position)
+    internal static bool IsListNumber(string text, int position)
     {
         if (text[position] != '.')
             return false;

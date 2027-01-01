@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Fixed
+- **Breaking by observation: sentence ends are found where they were missed, so a text gives other chunks than before.** Migration: index documents
+  again to get them; nothing else changes. Of the sentence ends inside a line that people marked in 30 biomedical papers, English finds 97.5%
+  instead of 62.5%, and 98.5% of the ends it finds are right instead of 95.2%.
+  - English: an end is seen after a closing bracket, quote or sign (`(Figure 1). We`, `"stop." We`, `20%. We`), after `…`, and before a number, an opening
+    bracket, a name such as `p53` or a part such as `(a)`.
+  - English, Spanish, French, German, Portuguese, Russian and Vietnamese: an initial (`S. Lindtner`) ends no sentence, unless a word such as "The" follows
+    (`vitamin C. The`). Abbreviations of two words (`et al.`) and those after a bracket or a line break are recognized, and the lists are longer.
+  - The closing quote or bracket after the mark stays with its sentence, also in Chinese and Japanese; it began the next one. A sentence that goes on after
+    it (`"Halt!" - rief er`) is not cut. A German ordinal (`am 3. Mai`) ends no sentence.
+- `ChunkMetadata.StartsAtSentenceBoundary` is documented as what it is: it describes the chunk without its overlap, while `Content` begins with the overlap.
+
 ## [0.29.0] - 2027-01-01
 
 ### Fixed

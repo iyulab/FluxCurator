@@ -17,8 +17,29 @@ public sealed class EnglishLanguageProfile : LanguageProfileBase
         "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat.", "Sun.",
         "St.", "Ave.", "Blvd.", "Rd.", "Dr.", "Ln.", "Ct.",
         "No.", "Vol.", "pp.", "p.", "ed.", "eds.",
-        "approx.", "est.", "min.", "max.", "avg.",
+        "approx.", "est.", "min.", "max.", "avg.", "ca.", "c.f.", "a.m.", "p.m.", "Assoc.", "Asst.", "Dept.", "Univ.",
+        // References
+        "al.", "Fig.", "Figs.", "Eq.", "Eqs.", "Ref.", "Refs.", "Tab.", "Sec.", "Ch.", "Chap.", "Art.", "Nos.", "Suppl.", "resp.",
+        // Names and species
+        "Drs.", "Messrs.", "Hon.", "Gov.", "Sen.", "Rep.", "Capt.", "Maj.", "Mt.", "Ft.", "sp.", "spp.", "subsp.", "var.", "chr.",
         "U.S.", "U.K.", "E.U.", "U.N.",
+    };
+
+    private static readonly HashSet<string> Ending = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "etc.", "al.", "Inc.", "Corp.", "Ltd.", "Co.", "LLC.", "Jr.", "Sr.", "Ph.D.", "M.D.", "B.A.", "M.A.", "B.S.", "M.S.",
+        "a.m.", "p.m.", "min.", "sp.", "spp.", "St.", "Ave.", "Blvd.", "Rd.", "Ln.", "Ct.", "Dept.", "Univ.",
+        "Jan.", "Feb.", "Mar.", "Apr.", "Jun.", "Jul.", "Aug.", "Sep.", "Sept.", "Oct.", "Nov.", "Dec.",
+        "Mon.", "Tue.", "Wed.", "Thu.", "Fri.", "Sat.", "Sun.", "U.S.", "U.K.", "E.U.", "U.N.",
+    };
+
+    private static readonly HashSet<string> Openers = new(StringComparer.Ordinal)
+    {
+        "The", "This", "These", "That", "Those", "There", "We", "He", "She", "They", "It", "You", "Our", "His", "Her", "Its", "Their", "My", "Your",
+        "In", "On", "At", "For", "From", "With", "By", "To", "Of", "As", "After", "Before", "During", "Since", "Until", "Under", "Over",
+        "However", "But", "And", "Or", "If", "When", "While", "Where", "Although", "Though", "Because", "Thus", "Therefore", "Moreover",
+        "Furthermore", "Finally", "Then", "Here", "Each", "Both", "Some", "Most", "Many", "All", "No", "Not", "Only", "One", "Two",
+        "What", "Why", "How", "Who", "Which", "Is", "Are", "Was", "Were", "Do", "Does", "Did", "Please", "Also", "An", "So", "Once", "Every", "Such",
     };
 
     /// <inheritdoc/>
@@ -29,7 +50,9 @@ public sealed class EnglishLanguageProfile : LanguageProfileBase
 
     /// <inheritdoc/>
     public override string SentenceEndPattern =>
-        @"(?<=[a-zA-Z0-9])[\.!?]+(?=\s+[A-Z]|\s*$|\s*\n)";
+        // The closing quotes and brackets after the mark, and a reference written against it (.[12]), belong to the sentence; the next one starts with a capital, a number
+        // or a Greek letter, perhaps behind an opening quote or bracket, with a name like "p53" or "cDNA", or with "(a)" or "(a-f)".
+        @"(?<=[^\s.!?…])[.!?…]+(?:[""'”’)\]]|\[\d{1,3}(?:[-–,]\s?\d{1,3})*\])*(?=\s+(?:[""'“‘(\[]*(?:[\p{Lu}0-9α-ω]|[a-z]{1,4}[\p{Lu}0-9α-ω])|\([a-z]{1,3}(?:[-–,]\s?[a-z]{1,3})?\))|\s*$|\s*\n)";
 
     /// <inheritdoc/>
     public override string SectionMarkerPattern =>
@@ -46,4 +69,8 @@ public sealed class EnglishLanguageProfile : LanguageProfileBase
 
     /// <inheritdoc/>
     public override IReadOnlySet<string> Abbreviations => EnglishAbbreviations;
+
+    private protected override IReadOnlySet<string> EndingAbbreviations => Ending;
+
+    private protected override IReadOnlySet<string> SentenceOpeners => Openers;
 }

@@ -140,7 +140,8 @@ public sealed class ChunkMetadata
     public ChunkingStrategy Strategy { get; set; }
 
     /// <summary>
-    /// Gets or sets whether this chunk starts at a sentence boundary.
+    /// Gets or sets whether the chunk's own text starts at a sentence boundary. The overlap is left out: <see cref="DocumentChunk.Content"/>
+    /// begins with <see cref="OverlapFromPrevious"/> when there is one, and that may start inside a long sentence.
     /// </summary>
     public bool StartsAtSentenceBoundary { get; set; }
 

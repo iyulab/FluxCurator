@@ -89,13 +89,20 @@ public sealed class JapaneseLanguageProfile : LanguageProfileBase
 /// </summary>
 public sealed class SpanishLanguageProfile : LanguageProfileBase
 {
+    private static readonly HashSet<string> SpanishEnding = new(StringComparer.OrdinalIgnoreCase) { "etc.", "S.A.", "S.L.", "EE.UU.", "hab." };
+
+    private static readonly HashSet<string> SpanishOpeners = new(StringComparer.Ordinal)
+    {
+        "El", "La", "Los", "Las", "Un", "Una", "Lo", "Se", "No", "Es", "En", "Por", "Para", "Con", "De", "Del", "A", "Al", "Su", "Sus", "Este", "Esta", "Como", "Cuando", "Pero", "Y", "Si", "También", "Después", "Algunas", "Algunos",
+    };
+
     private static readonly HashSet<string> SpanishAbbreviations = new(StringComparer.OrdinalIgnoreCase)
     {
         // Titles
-        "Dr.", "Dra.", "Sr.", "Sra.", "Srta.", "Prof.",
+        "Dr.", "Dra.", "Sr.", "Sra.", "Srta.", "Prof.", "Mr.", "Mrs.", "St.", "Sta.", "Ing.", "Lic.",
         // Common abbreviations
         "etc.", "Ej.", "pág.", "págs.", "núm.", "tel.",
-        "Ud.", "Uds.", "Vd.", "Vds.",
+        "Ud.", "Uds.", "Vd.", "Vds.", "hab.", "art.", "fig.", "EE.UU.",
         // Addresses
         "Av.", "Avda.", "C/", "Ctra.",
         // Organizations
@@ -130,6 +137,10 @@ public sealed class SpanishLanguageProfile : LanguageProfileBase
     /// <inheritdoc/>
     public override IReadOnlySet<string> Abbreviations => SpanishAbbreviations;
 
+    private protected override IReadOnlySet<string> EndingAbbreviations => SpanishEnding;
+
+    private protected override IReadOnlySet<string> SentenceOpeners => SpanishOpeners;
+
     /// <inheritdoc/>
     /// <remarks>Fitted to o200k_base on Spanish Wikipedia paragraphs (2026-10-24).</remarks>
     private protected override CharTokenRatios TokenRatios { get; } = CharTokenRatios.O200k with { Latin = 5.2 };
@@ -140,13 +151,20 @@ public sealed class SpanishLanguageProfile : LanguageProfileBase
 /// </summary>
 public sealed class FrenchLanguageProfile : LanguageProfileBase
 {
+    private static readonly HashSet<string> FrenchEnding = new(StringComparer.OrdinalIgnoreCase) { "etc.", "S.A.", "S.A.R.L.", "env." };
+
+    private static readonly HashSet<string> FrenchOpeners = new(StringComparer.Ordinal)
+    {
+        "Le", "La", "Les", "L'", "Un", "Une", "Il", "Elle", "Ils", "Elles", "On", "Ce", "Cette", "Ces", "En", "Dans", "Pour", "Par", "Avec", "Mais", "Et", "Si", "Nous", "Vous", "Je", "Son", "Sa", "Ses", "Au", "Aux", "Après", "Cependant",
+    };
+
     private static readonly HashSet<string> FrenchAbbreviations = new(StringComparer.OrdinalIgnoreCase)
     {
         // Titles
-        "Dr.", "M.", "Mme.", "Mlle.", "Prof.",
+        "Dr.", "M.", "MM.", "Mme.", "Mlle.", "Prof.", "Mr.", "Mrs.", "St.", "Ste.",
         // Common abbreviations
         "etc.", "ex.", "p.", "pp.", "vol.",
-        "cf.", "fig.", "chap.", "éd.",
+        "cf.", "fig.", "chap.", "éd.", "av.", "art.", "env.",
         // Organizations
         "S.A.", "S.A.R.L."
     };
@@ -160,7 +178,7 @@ public sealed class FrenchLanguageProfile : LanguageProfileBase
     /// <inheritdoc/>
     public override string SentenceEndPattern =>
         // French uses space before ? ! ; :
-        @"[.]+(?:\s|$)|(?:\s)?[!?]+(?:\s|$)|[.!?]+(?=[""'\)\]}>«»])";
+        @"[.]+(?:\s|$)|(?:\s)?[!?]+(?:\s|$)|[.!?]+(?=[""'\)\]}>«»])|…+(?=\s+[""«(–—-]*\s*\p{Lu})";
 
     /// <inheritdoc/>
     public override string SectionMarkerPattern =>
@@ -179,6 +197,10 @@ public sealed class FrenchLanguageProfile : LanguageProfileBase
 
     /// <inheritdoc/>
     public override IReadOnlySet<string> Abbreviations => FrenchAbbreviations;
+
+    private protected override IReadOnlySet<string> EndingAbbreviations => FrenchEnding;
+
+    private protected override IReadOnlySet<string> SentenceOpeners => FrenchOpeners;
 }
 
 /// <summary>
@@ -186,14 +208,23 @@ public sealed class FrenchLanguageProfile : LanguageProfileBase
 /// </summary>
 public sealed class GermanLanguageProfile : LanguageProfileBase
 {
+    private static readonly HashSet<string> GermanEnding = new(StringComparer.OrdinalIgnoreCase) { "usw.", "etc.", "GmbH.", "AG.", "e.V.", "Std." };
+
+    private static readonly HashSet<string> GermanOpeners = new(StringComparer.Ordinal)
+    {
+        "Der", "Die", "Das", "Den", "Dem", "Ein", "Eine", "Einen", "Er", "Sie", "Es", "Wir", "Ich", "Ihr", "Im", "In", "Am", "An", "Auf", "Bei",
+        "Mit", "Nach", "Von", "Vor", "Zu", "Zum", "Zur", "Für", "Aus", "Auch", "Aber", "Und", "Oder", "Wenn", "Als", "Da", "Dann", "Doch", "Dabei",
+        "Damit", "Dort", "Hier", "Jetzt", "Nun", "So", "Nicht", "Nur", "Diese", "Dieser", "Dieses", "Seine", "Ihre", "Alle", "Was", "Wer", "Wie", "Wo", "Warum",
+    };
+
     private static readonly HashSet<string> GermanAbbreviations = new(StringComparer.OrdinalIgnoreCase)
     {
         // Titles
-        "Dr.", "Hr.", "Fr.", "Prof.",
+        "Dr.", "Hr.", "Fr.", "Prof.", "Mr.", "Mrs.", "St.",
         // Common abbreviations
         "z.B.", "d.h.", "u.a.", "usw.", "etc.",
         "Nr.", "Bd.", "S.", "Aufl.",
-        "bzw.", "ca.", "evtl.", "ggf.",
+        "bzw.", "ca.", "evtl.", "ggf.", "Abb.", "Abs.", "Art.", "Std.", "Str.", "vgl.",
         // Organizations
         "GmbH.", "AG.", "e.V."
     };
@@ -225,6 +256,12 @@ public sealed class GermanLanguageProfile : LanguageProfileBase
 
     /// <inheritdoc/>
     public override IReadOnlySet<string> Abbreviations => GermanAbbreviations;
+
+    private protected override bool HasOrdinalPeriod => true;
+
+    private protected override IReadOnlySet<string> EndingAbbreviations => GermanEnding;
+
+    private protected override IReadOnlySet<string> SentenceOpeners => GermanOpeners;
 
     /// <inheritdoc/>
     /// <remarks>Fitted to o200k_base on German Wikipedia paragraphs (2026-10-24).</remarks>
@@ -304,10 +341,17 @@ public sealed class HindiLanguageProfile : LanguageProfileBase
 /// </summary>
 public sealed class PortugueseLanguageProfile : LanguageProfileBase
 {
+    private static readonly HashSet<string> PortugueseEnding = new(StringComparer.OrdinalIgnoreCase) { "etc.", "S.A.", "Ltda." };
+
+    private static readonly HashSet<string> PortugueseOpeners = new(StringComparer.Ordinal)
+    {
+        "O", "A", "Os", "As", "Um", "Uma", "Ele", "Ela", "Eles", "Elas", "Em", "No", "Na", "Nos", "Nas", "Por", "Para", "Com", "De", "Do", "Da", "Seu", "Sua", "Este", "Esta", "Mas", "E", "Se", "Não", "Também", "Foi",
+    };
+
     private static readonly HashSet<string> PortugueseAbbreviations = new(StringComparer.OrdinalIgnoreCase)
     {
         // Titles
-        "Dr.", "Dra.", "Sr.", "Sra.", "Srta.", "Prof.",
+        "Dr.", "Dra.", "Sr.", "Sra.", "Srta.", "Prof.", "Mr.", "Mrs.", "St.", "Sta.", "Ing.", "Lic.",
         // Common abbreviations
         "etc.", "ex.", "pág.", "págs.", "núm.", "tel.",
         "V.Ex.", "V.S.",
@@ -344,6 +388,10 @@ public sealed class PortugueseLanguageProfile : LanguageProfileBase
 
     /// <inheritdoc/>
     public override IReadOnlySet<string> Abbreviations => PortugueseAbbreviations;
+
+    private protected override IReadOnlySet<string> EndingAbbreviations => PortugueseEnding;
+
+    private protected override IReadOnlySet<string> SentenceOpeners => PortugueseOpeners;
 }
 
 /// <summary>
@@ -447,11 +495,17 @@ public sealed class ThaiLanguageProfile : LanguageProfileBase
 /// </summary>
 public sealed class RussianLanguageProfile : LanguageProfileBase
 {
+    private static readonly HashSet<string> RussianEnding = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "т.д.", "т.п.", "т. д.", "т. п.", "д.", "п.", "др.", "н.э.", "н. э.", "э.", "руб.",
+    };
+
     private static readonly HashSet<string> RussianAbbreviations = new(StringComparer.OrdinalIgnoreCase)
     {
         // Common abbreviations
         "г.", "гг.", "др.", "проф.",
-        "т.д.", "т.е.", "т.п.",
+        "т.", "т.д.", "т.е.", "т.п.", "т. д.", "т. е.", "т. п.", "н.э.", "н. э.",
+        "тыс.", "млн.", "млрд.", "руб.", "им.", "св.", "ст.", "п.", "ред.", "акад.", "рис.", "табл.",
         "и т.д.", "и т.п.", "и др.",
         "см.", "ср.", "напр.",
         // Addresses and organizations
@@ -467,7 +521,7 @@ public sealed class RussianLanguageProfile : LanguageProfileBase
 
     /// <inheritdoc/>
     public override string SentenceEndPattern =>
-        @"[.!?]+(?:\s|$)|[.!?]+(?=[""'\)\]}>«»])";
+        @"[.!?]+(?:\s|$)|[.!?]+(?=[""'\)\]}>«»])|…+(?=\s+[""«(–—-]*\s*\p{Lu})";
 
     /// <inheritdoc/>
     public override string SectionMarkerPattern =>
@@ -486,6 +540,8 @@ public sealed class RussianLanguageProfile : LanguageProfileBase
 
     /// <inheritdoc/>
     public override IReadOnlySet<string> Abbreviations => RussianAbbreviations;
+
+    private protected override IReadOnlySet<string> EndingAbbreviations => RussianEnding;
 
     /// <inheritdoc/>
     /// <remarks>Fitted to o200k_base on Russian Wikipedia paragraphs (2026-10-24).</remarks>
