@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.31.0] - 2027-01-02
 
 ### Fixed
 - **Breaking by observation: two numbers side by side are no longer masked as one.** In `1000  2157 18067894` the last two columns were read as a
