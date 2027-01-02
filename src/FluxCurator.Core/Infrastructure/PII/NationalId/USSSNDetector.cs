@@ -32,6 +32,8 @@ public sealed partial class USSSNDetector : NationalIdDetectorBase
 
     private protected override IReadOnlyList<string>? IdWords => Words;
 
+    private protected override bool IsSeparatedAsWritten(string value) => IsWrittenInGroups(value, [3, 2, 4]);
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 

@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Fixed
+- **Breaking by observation: two numbers side by side are no longer masked as one.** In `1000  2157 18067894` the last two columns were read as a
+  twelve-digit national ID whenever the check digit happened to fit. A My Number, Aadhaar, SSN, SIN, TFN, CPF or card number that has separators is now
+  recognized only when they stand where the number is written with them (`1234 5678 9012`), or when a word names it on the same line
+  (`My Number 1234 56789012`). Migration: none for numbers in their written form or without separators; they are masked as before.
+
 ## [0.30.0] - 2027-01-01
 
 ### Fixed

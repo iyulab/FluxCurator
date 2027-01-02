@@ -378,6 +378,8 @@ does not hold (or that has none), written without separators and without a word 
   number within 40 characters before it on the same line (`SSN`, `social security`, `マイナンバー`, `CPF`, `DNI`, `INSEE`,
   `Personalausweis`, `national id`, …). A column of bare nine-digit SSNs under a header line has neither: mask such a
   field by its name, or register a detector for it.
+- **Separators** count only where the number is written with them: `1234 5678 9012` can be a My Number, `2157 18067894` is two columns of a table
+  and is left alone, whatever its check digit, unless a word names it. The same holds for card numbers (`card`, `카드`, …).
 - **A Korean number** issued or changed since October 2020 ends in random digits, so its old checksum proves nothing. With
   the hyphen, after `주민등록번호` / `주민번호`, or with a birth date since then, it is reported at 0.95 or more whatever the
   checksum, so a `MinConfidence` of 0.9 keeps it.

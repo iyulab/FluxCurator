@@ -34,6 +34,10 @@ public sealed partial class BrazilCPFDetector : NationalIdDetectorBase
 
     private protected override int WrittenSeparators => 3;
 
+    // The hyphen before the two check digits is also written alone: 123456789-09.
+    private protected override bool IsSeparatedAsWritten(string value) =>
+        IsWrittenInGroups(value, [3, 3, 3, 2]) || (value[^3] == '-' && IsWrittenInGroups(value, [9, 2]));
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 

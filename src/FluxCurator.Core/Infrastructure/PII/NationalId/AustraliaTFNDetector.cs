@@ -27,6 +27,15 @@ public sealed partial class AustraliaTFNDetector : NationalIdDetectorBase
     /// <inheritdoc/>
     public override string Name => "Australia TFN Detector";
 
+    private static readonly string[] Words =
+    [
+        "tfn", "tax file",
+    ];
+
+    private protected override IReadOnlyList<string>? IdWords => Words;
+
+    private protected override bool IsSeparatedAsWritten(string value) => IsWrittenInGroups(value, [3, 3, 3]);
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 

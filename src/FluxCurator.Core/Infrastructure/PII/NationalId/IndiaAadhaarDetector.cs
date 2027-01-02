@@ -52,6 +52,15 @@ public sealed partial class IndiaAadhaarDetector : NationalIdDetectorBase
     /// <inheritdoc/>
     public override string Name => "India Aadhaar Detector";
 
+    private static readonly string[] Words =
+    [
+        "aadhaar", "aadhar", "uidai", "आधार",
+    ];
+
+    private protected override IReadOnlyList<string>? IdWords => Words;
+
+    private protected override bool IsSeparatedAsWritten(string value) => IsWrittenInGroups(value, [4, 4, 4]);
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 

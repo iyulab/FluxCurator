@@ -34,6 +34,14 @@ public sealed partial class CreditCardDetector : PIIDetectorBase
     /// <inheritdoc/>
     protected override Regex CreateRegex() => GeneratedPattern();
 
+    private static readonly string[] CardWords = ["card", "카드", "カード", "tarjeta", "carte", "cartão", "卡"];
+
+    /// <inheritdoc/>
+    protected override bool ValidateMatch(string text, int index, string value, out float confidence) =>
+        ValidateMatch(value, out confidence)
+        // Separated elsewhere, it is two numbers side by side, unless the text says it is a card.
+        && (IsWrittenInGroups(value, [4, 4, 4, 4]) || IsWrittenInGroups(value, [4, 6, 5]) || HasContextBefore(text, index, CardWords));
+
     /// <inheritdoc/>
     protected override bool ValidateMatch(string value, out float confidence)
     {

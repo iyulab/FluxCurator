@@ -68,6 +68,57 @@ public class NationalIdEvidenceTests
     public void AResidentNumber_IsMaskedWhenTheOtherNameIsNotItsOwn(string text) =>
         Assert.Contains("[NATIONAL_ID]", Mask(text), StringComparison.Ordinal);
 
+    // Two columns with one space between them: 4 + 8 digits, as in the process table of a kernel's out-of-memory log.
+    [Theory]
+    [InlineData(4, 8)]
+    [InlineData(8, 4)]
+    [InlineData(3, 6)]
+    [InlineData(6, 3)]
+    [InlineData(5, 4)]
+    [InlineData(3, 8)]
+    [InlineData(9, 2)]
+    [InlineData(4, 12)]
+    [InlineData(8, 8)]
+    [InlineData(4, 11)]
+    public void TwoColumnsOfATable_AreNotOneNumber(int first, int second)
+    {
+        var random = new Random(1);
+        var masker = new PIIMasker();
+        for (var i = 0; i < 5000; i++)
+        {
+            var line = $"[{Digits(random, 4),7}]  1000  {Digits(random, first)} {Digits(random, second)}    x";
+            foreach (var match in masker.Detect(line))
+                Assert.DoesNotContain(' ', match.Value);
+        }
+    }
+
+    [Theory]
+    [InlineData("2345 6789 0124")]   // Aadhaar
+    [InlineData("1234-5678-9018")]   // My Number
+    [InlineData("123456789-09")]     // CPF, only the check digits apart
+    [InlineData("130 692 544")]      // SIN
+    [InlineData("My Number 1234 56789018")]
+    [InlineData("aadhaar: 2345 67890124")]
+    [InlineData("SSN 234-567890")]
+    public void ANumberInItsWrittenFormOrNamed_IsMasked(string value) =>
+        Assert.Contains("[NATIONAL_ID]", Mask(value), StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("4111 1111 1111 1111", true)]
+    [InlineData("3782 822463 10005", true)]
+    [InlineData("41111111 11111111", false)]
+    [InlineData("card 41111111 11111111", true)]
+    public void ACardNumber_IsSeparatedAsWrittenOrNamed(string text, bool masked) =>
+        Assert.Equal(masked, Mask(text).Contains("[CARD]", StringComparison.Ordinal));
+
+    private static string Digits(Random random, int count)
+    {
+        var number = new StringBuilder().Append(random.Next(1, 10));
+        while (number.Length < count)
+            number.Append(random.Next(10));
+        return number.ToString();
+    }
+
     [Theory]
     [InlineData("SSN 234567890")]
     [InlineData("ssn=234567890")]

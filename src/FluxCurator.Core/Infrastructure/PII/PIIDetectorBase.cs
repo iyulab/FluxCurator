@@ -181,6 +181,31 @@ public abstract class PIIDetectorBase : IPIIDetector
     }
 
     /// <summary>
+    /// Whether the separators of <paramref name="value"/> stand where its written form has them: none at all, or one
+    /// after every group of <paramref name="groups"/> digits. <c>2157 18067894</c> is two columns of a table, not a number
+    /// written 4-4-4.
+    /// </summary>
+    private protected static bool IsWrittenInGroups(string value, ReadOnlySpan<int> groups)
+    {
+        var separators = value.Count(c => !char.IsDigit(c));
+        if (separators == 0)
+            return true;
+        if (separators != groups.Length - 1)
+            return false;
+
+        var at = 0;
+        foreach (var group in groups[..^1])
+        {
+            at += group;
+            if (at >= value.Length || char.IsDigit(value[at]))
+                return false;
+            at++;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Normalizes a value by removing common separators.
     /// </summary>
     protected static string NormalizeValue(string value)

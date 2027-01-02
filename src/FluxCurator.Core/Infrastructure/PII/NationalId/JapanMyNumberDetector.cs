@@ -36,6 +36,8 @@ public sealed partial class JapanMyNumberDetector : NationalIdDetectorBase
 
     private protected override int WrittenSeparators => 2;
 
+    private protected override bool IsSeparatedAsWritten(string value) => IsWrittenInGroups(value, [4, 4, 4]);
+
     /// <inheritdoc/>
     protected override string Pattern => PatternText;
 

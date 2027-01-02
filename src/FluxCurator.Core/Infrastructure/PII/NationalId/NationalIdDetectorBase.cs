@@ -43,10 +43,18 @@ public abstract class NationalIdDetectorBase : PIIDetectorBase, INationalIdDetec
     /// </summary>
     private protected virtual int WrittenSeparators => 0;
 
+    /// <summary>
+    /// Whether <paramref name="value"/> is separated the way this ID is written, or not at all. A value separated elsewhere
+    /// is two numbers side by side, whatever its check digit, unless a word names it.
+    /// </summary>
+    private protected virtual bool IsSeparatedAsWritten(string value) => true;
+
     /// <inheritdoc/>
     protected override bool ValidateMatch(string text, int index, string value, out float confidence)
     {
         if (!ValidateMatch(value, out confidence))
+            return false;
+        if (!IsSeparatedAsWritten(value) && !IsNamedBefore(text, index))
             return false;
 
         return IdWords is null || confidence != WrongCheckDigit
