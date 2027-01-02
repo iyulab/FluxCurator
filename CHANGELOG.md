@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Fixed
+- **A long Korean text without spaces is chunked in time that grows with its length.** Twice the text took four times as long: a million syllables without
+  a space or a sentence end, as an extraction that lost its spaces gives, took most of a minute and now takes well under a second. Chunks are the same as before.
+
 ## [0.31.0] - 2027-01-02
 
 ### Fixed

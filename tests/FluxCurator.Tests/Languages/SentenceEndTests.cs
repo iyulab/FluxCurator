@@ -31,6 +31,8 @@ public class SentenceEndTests
     [InlineData("de", "Er kam am 3. Mai.| \"Halt!\" - rief er.| Es war der 3.| Dann ging er.")]
     [InlineData("pt", "Ele disse (ontem).| O Sr. Silva e J. Costa saíram.")]
     [InlineData("ru", "Это сказал Н. С. Хрущев.| - Стой! - сказал он.| И т. д. и т. п.| Потом ушли.")]
+    [InlineData("ko", "진짜?| 정말 가능합니까?!| 왜 그런가요??| 네?| 갔다.| 끝")]
+    [InlineData("ko", "그는 (진짜? 정말?) 물었다.| 몇 시죠?| 물음표?가 중간에 있다.")]
     [InlineData("zh", "他说：“走吧。”|我们走了。|")]
     [InlineData("ja", "「行こう。」と言った。|「はい。」|彼は出た。|")]
     public void SentencesEndWhereAReaderEndsThem(string language, string marked)

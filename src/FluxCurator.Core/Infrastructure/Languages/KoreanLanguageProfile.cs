@@ -39,11 +39,10 @@ public sealed partial class KoreanLanguageProfile : LanguageProfileBase
             // Past tense indicators
             @"었다|았다|였다|" +
             // Common ending combinations
-            @"거든요|잖아요|던데요|" +
-            // Question particles
-            @"[가-힣]+\?" +
+            @"거든요|잖아요|던데요" +
         @")[\.\?!]*(?=\s|$)|" +
-        // Standard punctuation
+        // Standard punctuation, which also ends a question. A word and its "?" are not matched as one:
+        // that read a run of Hangul without spaces again from each of its syllables.
         @"[\.!?。！？](?=\s|$)";
 
     /// <inheritdoc/>

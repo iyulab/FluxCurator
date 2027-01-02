@@ -47,6 +47,25 @@ public class LargeTextTests
         }
     }
 
+    [Theory]
+    [InlineData(ChunkingStrategy.Auto)]
+    [InlineData(ChunkingStrategy.Sentence)]
+    [InlineData(ChunkingStrategy.Paragraph)]
+    [InlineData(ChunkingStrategy.Token)]
+    [InlineData(ChunkingStrategy.Hierarchical)]
+    public async Task ChunkAsync_AMillionHangulSyllablesWithoutASpace_Finishes(ChunkingStrategy strategy)
+    {
+        var text = string.Concat(Enumerable.Repeat("가나마바사아자차카타", 100_000));
+        var limit = TimeSpan.FromSeconds(15);
+
+        var chunks = await Task.Run(
+                () => new Curator().ChunkAsync(text, new ChunkOptions { Strategy = strategy }, TestContext.Current.CancellationToken),
+                TestContext.Current.CancellationToken)
+            .WaitAsync(limit, TestContext.Current.CancellationToken);
+
+        Assert.True(chunks.Count > 100);
+    }
+
     [Fact]
     public void FindSentenceBoundaries_WithACancelledToken_Stops()
     {
